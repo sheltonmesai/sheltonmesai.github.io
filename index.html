@@ -312,7 +312,17 @@
   }
 
   // ---- Akışlar
+  function telefonMu() {
+    var ua = navigator.userAgent || '';
+    if (/Android|iPhone|iPod/i.test(ua)) return true;
+    if (/iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return true;  // iPad
+    return false;
+  }
+
   function basla() {
+    if (!kurulumModu && !telefonMu()) {
+      return hataGoster('Lütfen telefonunuzu kullanın', 'Mesai giriş/çıkışı yalnızca telefondan yapılabilir. Ofisteki QR kodu telefonunuzun kamerasıyla okutun.');
+    }
     if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL)) {
       return hataGoster('Sistem henüz ayarlanmadı', 'Yöneticinin sunucu adresini girmesi gerekiyor.');
     }
