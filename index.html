@@ -226,7 +226,7 @@
     var zamanlayici = setTimeout(function () { if (kontrol) kontrol.abort(); }, 30000);
     return fetch(API_URL, {
       method: 'POST',
-      body: JSON.stringify(veri),               // text/plain: tarayıcı ön kontrol (CORS) istemez
+      body: JSON.stringify(Object.assign({ istemci: telefonMu() ? 'tel' : 'pc', sayfaSurum: 2 }, veri)),   // text/plain: CORS ön kontrolü yok
       redirect: 'follow',
       cache: 'no-store',
       signal: kontrol ? kontrol.signal : undefined
@@ -369,7 +369,8 @@
       if (r.ok) {
         if (!depo.yaz(DEPO_TOKEN, r.token)) return hataGoster('Kayıt saklanamadı', 'Tarayıcınız veri saklamaya izin vermiyor. Normal (gizli olmayan) sekmede açın.');
         anaGoster(r);
-      } else kutu('kayit-hata', r.hata || 'Kayıt yapılamadı.');
+      } else if (r.kod === 'ISTEMCI') hataGoster('Lütfen telefonunuzu kullanın', r.hata);
+      else kutu('kayit-hata', r.hata || 'Kayıt yapılamadı.');
     });
   }
 
@@ -396,6 +397,7 @@
       mesgul = false;
       if (r.ok) { try { sessionStorage.removeItem('mt_izin_tekrar'); } catch (e) {} sonDurum = { ad: r.ad, ofisAdi: r.ofisAdi, giris: r.giris, cikis: r.cikis, sonraki: r.sonraki }; sonucGoster(r); }
       else if (r.kod === 'TOKEN') { depo.sil(DEPO_TOKEN); basla(); }
+      else if (r.kod === 'ISTEMCI') hataGoster('Lütfen telefonunuzu kullanın', r.hata);
       else if (r.ag) {
         // Ağ hatası: kaydın sunucuya ulaşıp ulaşmadığı belli değil; durum yeniden sorgulanır
         hataGoster('Bağlantı sorunu', r.hata + ' Kaydınızın alınıp alınmadığını görmek için "Tekrar dene"ye basın.', basla);
