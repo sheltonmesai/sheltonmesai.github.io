@@ -163,7 +163,7 @@
   <details>
     <summary>Kişisel verilerin işlenmesi hakkında bilgilendirme</summary>
     <div class="kvkk">
-      <p><b>Hangi veriler işlenir:</b> adınız, kayıtlı ofisiniz, giriş/çıkış okutma saatleri, okutulan ofis, okutma anında ofise olan uzaklık ve konum doğruluğu (koordinat saklanmaz), bu telefona özel rastgele bir cihaz kimliği ve aynı telefonun birden fazla kişi için kullanılmasını önlemek amacıyla telefon modeli/ekranı ile tarayıcı türünden üretilen bir özet.</p>
+      <p><b>Hangi veriler işlenir:</b> adınız, kayıtlı ofisiniz, giriş/çıkış okutma saatleri, okutulan ofis, okutma anında ofise olan uzaklık ve konum doğruluğu (koordinat saklanmaz), bu telefona özel rastgele bir cihaz kimliği ve aynı telefonun birden fazla kişi için kullanılmasını önlemek amacıyla telefon modeli/ekranı ile tarayıcı türünden üretilen bir özet; okutma anında bağlı olduğunuz ağın (IP adresinin kendisi değil, geri döndürülemeyen özeti) ve internet sağlayıcınızın adı.</p>
       <p><b>Amaç:</b> çalışma sürelerinin kayıt altına alınması ve puantaj. Biyometrik veri (yüz, parmak izi) işlenmez; sürekli konum takibi yapılmaz.</p>
       <p><b>Saklama ve erişim:</b> kayıtlar şirketin Google hesabında tutulur ve yalnızca yetkili yönetici tarafından görülür.</p>
     </div>
@@ -176,6 +176,8 @@
 
   // ====== AYAR: Apps Script web uygulaması adresi ======
   var API_URL = 'https://script.google.com/macros/s/AKfycbyVmeel6LO2jyD3InmiPiCgMrcXlwP4CGDUR6LHgG8Z5WDblZ5OIb-6Bf4EeshF-Lbv/exec';
+  // Ağ doğrulama aracısı (boşsa kullanılmaz). Ulaşılamazsa istek doğrudan sunucuya gider ve "ağ doğrulanamadı" olarak işaretlenir.
+  var AG_URL = 'https://ag.sheltonapp.com/';
   // =====================================================
 
   var DEPO_TOKEN = 'mt_token', DEPO_CIHAZ = 'mt_cihaz';
@@ -340,12 +342,12 @@
   }
 
   // ---- Sunucu isteği
-  function api(veri) {
+  function gonder(adres, govde, sure) {
     var kontrol = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var zamanlayici = setTimeout(function () { if (kontrol) kontrol.abort(); }, 30000);
-    return fetch(API_URL, {
+    var zamanlayici = setTimeout(function () { if (kontrol) kontrol.abort(); }, sure);
+    return fetch(adres, {
       method: 'POST',
-      body: JSON.stringify(Object.assign({ istemci: telefonMu() ? 'tel' : 'pc', sayfaSurum: 4 }, veri)),   // text/plain: CORS ön kontrolü yok
+      body: govde,   // text/plain: CORS ön kontrolü yok
       redirect: 'follow',
       cache: 'no-store',
       signal: kontrol ? kontrol.signal : undefined
@@ -358,6 +360,16 @@
     }).catch(function (e) {
       clearTimeout(zamanlayici);
       return { ok: false, ag: true, hata: (e && e.name === 'AbortError') ? 'Sunucu yanıt vermedi (zaman aşımı).' : 'İnternet bağlantısı kurulamadı.' };
+    });
+  }
+
+  function api(veri) {
+    var govde = JSON.stringify(Object.assign({ istemci: telefonMu() ? 'tel' : 'pc', sayfaSurum: 5 }, veri));
+    if (!/^https:\/\//.test(AG_URL)) return gonder(API_URL, govde, 30000);
+    // Önce ağ doğrulama aracısı; ona ulaşılamazsa doğrudan sunucu
+    return gonder(AG_URL, govde, 25000).then(function (r) {
+      if (r && r.ag) return gonder(API_URL, govde, 30000);
+      return r;
     });
   }
 
