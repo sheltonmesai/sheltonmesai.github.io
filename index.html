@@ -220,13 +220,56 @@
     return c;
   }
 
+  // ---- Cihaz izi: aynı telefonda Safari, Chrome vb. tüm tarayıcılarda aynı çıkan özelliklerden özet.
+  //      Ham bilgi gönderilmez; yalnızca özet (hash) ve kısa bir model açıklaması gider.
+  var izSozu = null;
+  function cihazIzi() {
+    if (izSozu) return izSozu;
+    izSozu = new Promise(function (coz) {
+      var bitti = false;
+      function son(v) { if (!bitti) { bitti = true; coz(v); } }
+      setTimeout(function () { son({ iz: '', bilgi: '' }); }, 2500);
+      try {
+        var ua = navigator.userAgent || '';
+        var os = '', m;
+        if ((m = ua.match(/(?:iPhone|iPod|iPad).*? OS (\d+)[_.](\d+)/))) os = 'iOS ' + m[1] + '.' + m[2];
+        else if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) os = 'iPadOS';
+        else if ((m = ua.match(/Android (\d+)/))) os = 'Android ' + m[1];
+        var tarayici = /CriOS|Chrome/.test(ua) ? (/SamsungBrowser/.test(ua) ? 'Samsung Internet' : (/EdgA|EdgiOS/.test(ua) ? 'Edge' : 'Chrome'))
+          : (/FxiOS|Firefox/.test(ua) ? 'Firefox' : (/Safari/.test(ua) ? 'Safari' : 'Diğer'));
+        var w = screen.width || 0, h = screen.height || 0;
+        var en = Math.min(w, h), boy = Math.max(w, h);
+        var dpr = Math.round((window.devicePixelRatio || 1) * 100) / 100;
+        var cekirdek = navigator.hardwareConcurrency || 0;
+        var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+        var dokunma = navigator.maxTouchPoints || 0;
+        var uaVeri = navigator.userAgentData && navigator.userAgentData.getHighEntropyValues
+          ? navigator.userAgentData.getHighEntropyValues(['platformVersion', 'model']).catch(function () { return {}; })
+          : Promise.resolve({});
+        uaVeri.then(function (hv) {
+          var model = '';
+          if (hv && /^Android/.test(os) && hv.platformVersion) os = 'Android ' + String(hv.platformVersion).split('.')[0];
+          if (hv && hv.model) model = String(hv.model);
+          var ham = ['v1', os, en + 'x' + boy, dpr, cekirdek, tz, dokunma].join('|');
+          var bilgi = [os || 'Bilinmeyen sistem', model, en + 'x' + boy + '@' + dpr, tarayici].filter(Boolean).join(' · ');
+          if (!window.crypto || !crypto.subtle || typeof TextEncoder === 'undefined') return son({ iz: '', bilgi: bilgi });
+          crypto.subtle.digest('SHA-256', new TextEncoder().encode(ham)).then(function (b) {
+            var hex = Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+            son({ iz: hex.substring(0, 32), bilgi: bilgi });
+          }, function () { son({ iz: '', bilgi: bilgi }); });
+        });
+      } catch (e) { son({ iz: '', bilgi: '' }); }
+    });
+    return izSozu;
+  }
+
   // ---- Sunucu isteği
   function api(veri) {
     var kontrol = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var zamanlayici = setTimeout(function () { if (kontrol) kontrol.abort(); }, 30000);
     return fetch(API_URL, {
       method: 'POST',
-      body: JSON.stringify(Object.assign({ istemci: telefonMu() ? 'tel' : 'pc', sayfaSurum: 2 }, veri)),   // text/plain: CORS ön kontrolü yok
+      body: JSON.stringify(Object.assign({ istemci: telefonMu() ? 'tel' : 'pc', sayfaSurum: 3 }, veri)),   // text/plain: CORS ön kontrolü yok
       redirect: 'follow',
       cache: 'no-store',
       signal: kontrol ? kontrol.signal : undefined
@@ -298,8 +341,9 @@
     $('sonuc-saat').textContent = r.saat || '';
     $('sonuc-mesaj').textContent = (r.ad ? r.ad + ' · ' : '') + (r.ofisAdi || '') + (r.tur === 'TEKRAR' ? ' — ' + r.mesaj : '');
     var u = $('sonuc-uyari');
-    u.textContent = r.konumUyari || '';
-    u.style.display = r.konumUyari ? 'block' : 'none';
+    var uyariMetni = [r.cihazUyari, r.konumUyari].filter(Boolean).join(' ');
+    u.textContent = uyariMetni;
+    u.style.display = uyariMetni ? 'block' : 'none';
     goster('e-sonuc');
   }
 
@@ -363,12 +407,15 @@
     mesgul = true;
     $('kayit-btn').disabled = true;
     kutu('kayit-hata', '');
-    api({ islem: 'kayit', kod: kod, cihaz: cihazKimligi(), ofis: ofisKod }).then(function (r) {
+    cihazIzi().then(function (z) {
+      return api({ islem: 'kayit', kod: kod, cihaz: cihazKimligi(), iz: z.iz, izBilgi: z.bilgi, ofis: ofisKod });
+    }).then(function (r) {
       mesgul = false;
       $('kayit-btn').disabled = false;
       if (r.ok) {
         if (!depo.yaz(DEPO_TOKEN, r.token)) return hataGoster('Kayıt saklanamadı', 'Tarayıcınız veri saklamaya izin vermiyor. Normal (gizli olmayan) sekmede açın.');
         anaGoster(r);
+        if (r.cihazUyari) kutu('ana-hata', r.cihazUyari);
       } else if (r.kod === 'ISTEMCI') hataGoster('Lütfen telefonunuzu kullanın', r.hata);
       else kutu('kayit-hata', r.hata || 'Kayıt yapılamadı.');
     });
@@ -391,7 +438,7 @@
       var veri = { islem: 'okut', token: depo.al(DEPO_TOKEN), cihaz: cihazKimligi(), ofis: ofisKod };
       if (k.hata) veri.konumHata = k.hata;
       else { veri.lat = k.lat; veri.lng = k.lng; veri.dogruluk = k.dogruluk; depo.yaz('mt_konum_ok', '1'); }
-      return api(veri);
+      return cihazIzi().then(function (z) { veri.iz = z.iz; return api(veri); });
     }).then(function (r) {
       if (!r) return;
       mesgul = false;
