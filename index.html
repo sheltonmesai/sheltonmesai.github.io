@@ -119,7 +119,7 @@
       <ol>
         <li>Adres çubuğunun solundaki <b>aA</b> (veya <b>☰</b>) simgesine dokunun › <b>Web Sitesi Ayarları</b> › <b>Konum</b> › <b>İzin Ver</b>.</li>
         <li>Olmazsa: <b>Ayarlar</b> › <b>Uygulamalar</b> › <b>Safari</b> › <b>Konum</b> › <b>İzin Ver</b> (eski iOS'ta: Ayarlar › Safari › Konum).</li>
-        <li>Hâlâ olmazsa: <b>Ayarlar</b> › <b>Gizlilik ve Güvenlik</b> › <b>Konum Servisleri</b> açık olsun › <b>Safari Web Siteleri</b> › <b>Uygulamayı Kullanırken</b>.</li>
+        <li>Hâlâ olmazsa: <b>Ayarlar</b> › <b>Gizlilik ve Güvenlik</b> › <b>Konum Servisleri</b> açık olsun › <b>Safari Web Siteleri</b> (Chrome kullanıyorsanız <b>Chrome</b>) › <b>Uygulamayı Kullanırken</b> ve <b>Hassas Konum</b> açık.</li>
         <li>Sonra aşağıdaki butona basın.</li>
       </ol>
     </div>
@@ -128,7 +128,7 @@
       <ol>
         <li>Telefonun üstten açılan menüsünde <b>Konum</b> açık olsun.</li>
         <li>Adres çubuğunun solundaki <b>ayar / kilit</b> simgesine dokunun › <b>İzinler</b> › <b>Konum</b> › <b>İzin ver</b>.</li>
-        <li>Olmazsa: <b>Ayarlar</b> › <b>Uygulamalar</b> › <b>Chrome</b> › <b>İzinler</b> › <b>Konum</b> › <b>Uygulamayı kullanırken izin ver</b>.</li>
+        <li>Olmazsa: <b>Ayarlar</b> › <b>Uygulamalar</b> › <b>Chrome</b> › <b>İzinler</b> › <b>Konum</b> › <b>Uygulamayı kullanırken izin ver</b> ve <b>Tam konumu kullan</b> açık.</li>
         <li>Sonra aşağıdaki butona basın.</li>
       </ol>
     </div>
@@ -228,7 +228,7 @@
     izSozu = new Promise(function (coz) {
       var bitti = false;
       function son(v) { if (!bitti) { bitti = true; coz(v); } }
-      setTimeout(function () { son({ iz: '', bilgi: '' }); }, 2500);
+      setTimeout(function () { son({ iz: '', izs: '', bilgi: '' }); }, 3000);
       try {
         var ua = navigator.userAgent || '';
         var os = '', m;
@@ -251,16 +251,93 @@
           if (hv && /^Android/.test(os) && hv.platformVersion) os = 'Android ' + String(hv.platformVersion).split('.')[0];
           if (hv && hv.model) model = String(hv.model);
           var ham = ['v1', os, en + 'x' + boy, dpr, cekirdek, tz, dokunma].join('|');
+          // Sistem sürümü güncellense de değişmeyen telefon izi
+          var sabit = ['s1', (/^iOS|^iPadOS/.test(os) ? 'ios' : (/^Android/.test(os) ? 'android' : 'diger')), en + 'x' + boy, dpr, cekirdek, tz, dokunma].join('|');
           var bilgi = [os || 'Bilinmeyen sistem', model, en + 'x' + boy + '@' + dpr, tarayici].filter(Boolean).join(' · ');
-          if (!window.crypto || !crypto.subtle || typeof TextEncoder === 'undefined') return son({ iz: '', bilgi: bilgi });
-          crypto.subtle.digest('SHA-256', new TextEncoder().encode(ham)).then(function (b) {
-            var hex = Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
-            son({ iz: hex.substring(0, 32), bilgi: bilgi });
-          }, function () { son({ iz: '', bilgi: bilgi }); });
+          if (!window.crypto || !crypto.subtle || typeof TextEncoder === 'undefined') return son({ iz: '', izs: '', bilgi: bilgi });
+          function ozet(t) {
+            return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) {
+              return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').substring(0, 32);
+            });
+          }
+          Promise.all([ozet(ham), ozet(sabit)]).then(function (h) { son({ iz: h[0], izs: h[1], bilgi: bilgi }); },
+            function () { son({ iz: '', izs: '', bilgi: bilgi }); });
         });
-      } catch (e) { son({ iz: '', bilgi: '' }); }
+      } catch (e) { son({ iz: '', izs: '', bilgi: '' }); }
     });
     return izSozu;
+  }
+
+  // ---- Ortam kontrolü: gizli sekme, ekran bilgisini gizleyen tarayıcı, bilgisayarda telefon taklidi,
+  //      uygulama içi tarayıcı. Geçmezse kayıt / giriş-çıkış yapılamaz (sunucu da ayrıca denetler).
+  var ortamSozu = null, ortam = { v: 1, ok: false, kod: 'yok' };
+  function gpuAdi() {
+    try {
+      var c = document.createElement('canvas');
+      var gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+      if (!gl) return '';
+      var ext = gl.getExtension('WEBGL_debug_renderer_info');
+      return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
+    } catch (e) { return ''; }
+  }
+  function ortamKontrol() {
+    if (ortamSozu) return ortamSozu;
+    ortamSozu = new Promise(function (coz) {
+      var ua = navigator.userAgent || '';
+      var ios = /iPhone|iPod|iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var android = /Android/.test(ua);
+      var gpu = gpuAdi();
+      var r = { v: 1, ok: true, kod: '', tarayici: '', gpu: gpu.substring(0, 60) };
+      function red(kod, baslik, mesaj) { r.ok = false; r.kod = kod; r.baslik = baslik; r.mesaj = mesaj; return coz(r); }
+      var TARAYICI_MSJ = 'Lütfen bağlantıyı ' + (ios ? 'Safari veya Chrome' : 'Chrome veya Samsung Internet') + ' ile, normal (gizli olmayan) sekmede açın. QR kodu telefonun kendi kamerasıyla okutursanız varsayılan tarayıcıda açılır.';
+
+      // 1) Tarayıcı: yalnızca ekran/donanım bilgisini değiştirmeyen tanıdık tarayıcılar
+      if (ios) {
+        if (/FxiOS|EdgiOS|OPiOS|OPT\/|Ddg\/|DuckDuckGo|GSA\/|FBAN|FBAV|Instagram|Line\/|Twitter|Snapchat|YaBrowser|Brave|Focus/i.test(ua))
+          return red('TARAYICI', 'Bu tarayıcı desteklenmiyor', TARAYICI_MSJ);
+        if (/CriOS\//.test(ua)) r.tarayici = 'Chrome';
+        else if (/Version\/[\d.]+.*Safari\//.test(ua)) r.tarayici = 'Safari';
+        else return red('UYGULAMA', 'Uygulama içi tarayıcı', TARAYICI_MSJ);
+      } else if (android) {
+        if (/; wv\)|EdgA|OPR\/|Firefox|DuckDuckGo|YaBrowser|Vivaldi|FBAN|FBAV|Instagram|Line\/|GSA\/|UCBrowser|Focus/i.test(ua) || navigator.brave)
+          return red('TARAYICI', 'Bu tarayıcı desteklenmiyor', TARAYICI_MSJ);
+        r.tarayici = /SamsungBrowser/.test(ua) ? 'Samsung Internet' : (/HuaweiBrowser/.test(ua) ? 'Huawei' : (/MiuiBrowser|XiaoMi/i.test(ua) ? 'Mi Browser' : 'Chrome'));
+      }
+
+      // 2) Bilgisayarda telefon taklidi (geliştirici araçları, simülasyon)
+      var dokunma = navigator.maxTouchPoints || 0;
+      var masaustuGpu = /NVIDIA|GeForce|Quadro|Radeon|AMD|Intel|Direct3D|D3D11|SwiftShader|llvmpipe|Mesa|Microsoft Basic|Apple M\d/i.test(gpu);
+      if (navigator.webdriver || dokunma < 1 ||
+          (ios && (navigator.userAgentData || masaustuGpu || /ANGLE/.test(gpu) || (navigator.hardwareConcurrency || 0) > 8)) ||
+          (android && masaustuGpu))
+        return red('TAKLIT', 'Lütfen telefonunuzu kullanın', 'Bu sayfa bir telefon tarayıcısında açılmamış görünüyor. Mesai giriş/çıkışı yalnızca telefondan yapılabilir.');
+
+      // 3) Telefon dik tutulmalı (ekran ölçüsü doğrulaması için)
+      var cw = document.documentElement.clientWidth || window.innerWidth;
+      var ch = document.documentElement.clientHeight || window.innerHeight;
+      if (cw > ch) return red('YATAY', 'Telefonu dik tutun', 'Lütfen telefonunuzu dik (portre) tutun ve "Tekrar dene"ye basın.');
+
+      // 4) Ekran bilgisi gerçek mi? (gizli sekme / parmak izi koruması sahte ekran ölçüsü bildirir)
+      var sw = Math.min(screen.width || 0, screen.height || 0);
+      if (!sw || Math.abs(cw - sw) > 4)
+        return red('EKRAN', 'Gizli sekme veya gizlilik modu', 'Tarayıcınız telefon bilgisini gizliyor. Bu genellikle gizli (özel) sekmede olur. Lütfen bağlantıyı normal sekmede açın.' +
+          (ios ? ' Ayrıca sayfa yakınlaştırması %100 olsun ve "Masaüstü Web Sitesi" kapalı olsun (adres çubuğundaki aA menüsü).' : ' Ayrıca "Masaüstü sitesi" kapalı ve sayfa yakınlaştırması %100 olsun.'));
+
+      // 5) Safari gizli sekme (iOS 17+)
+      if (ios && r.tarayici === 'Safari' && navigator.storage && navigator.storage.getDirectory) {
+        var bitti = false;
+        var z = setTimeout(function () { if (!bitti) { bitti = true; coz(r); } }, 1500);
+        navigator.storage.getDirectory().then(function () { if (!bitti) { bitti = true; clearTimeout(z); coz(r); } },
+          function (e) {
+            if (bitti) return; bitti = true; clearTimeout(z);
+            if (/unknown transient reason/i.test(String(e && e.message))) return red('GIZLI', 'Gizli sekme', 'Mesai kaydı gizli (özel) sekmede yapılamaz. Lütfen bağlantıyı Safari’de normal sekmede açın.');
+            coz(r);
+          });
+        return;
+      }
+      coz(r);
+    }).then(function (x) { ortam = x; return x; });
+    return ortamSozu;
   }
 
   // ---- Sunucu isteği
@@ -269,7 +346,7 @@
     var zamanlayici = setTimeout(function () { if (kontrol) kontrol.abort(); }, 30000);
     return fetch(API_URL, {
       method: 'POST',
-      body: JSON.stringify(Object.assign({ istemci: telefonMu() ? 'tel' : 'pc', sayfaSurum: 3 }, veri)),   // text/plain: CORS ön kontrolü yok
+      body: JSON.stringify(Object.assign({ istemci: telefonMu() ? 'tel' : 'pc', sayfaSurum: 4 }, veri)),   // text/plain: CORS ön kontrolü yok
       redirect: 'follow',
       cache: 'no-store',
       signal: kontrol ? kontrol.signal : undefined
@@ -378,8 +455,16 @@
     }
     if (kurulumModu) return kurulumBasla();
 
-    var token = depo.al(DEPO_TOKEN);
     yukleniyor('Yükleniyor…');
+    ortamSozu = null;
+    ortamKontrol().then(function (o) {
+      if (!o.ok) return hataGoster(o.baslik || 'Bu tarayıcı kullanılamaz', o.mesaj || '', basla);
+      baslaDevam();
+    });
+  }
+
+  function baslaDevam() {
+    var token = depo.al(DEPO_TOKEN);
     if (!token) {
       api({ islem: 'ofisBilgi', ofis: ofisKod }).then(function (r) {
         if (r.ok) kayitGoster(r.ofisAdi);
@@ -408,7 +493,7 @@
     $('kayit-btn').disabled = true;
     kutu('kayit-hata', '');
     cihazIzi().then(function (z) {
-      return api({ islem: 'kayit', kod: kod, cihaz: cihazKimligi(), iz: z.iz, izBilgi: z.bilgi, ofis: ofisKod });
+      return api({ islem: 'kayit', kod: kod, cihaz: cihazKimligi(), iz: z.iz, izs: z.izs, izBilgi: z.bilgi, ortam: ortam, ofis: ofisKod });
     }).then(function (r) {
       mesgul = false;
       $('kayit-btn').disabled = false;
@@ -417,6 +502,7 @@
         anaGoster(r);
         if (r.cihazUyari) kutu('ana-hata', r.cihazUyari);
       } else if (r.kod === 'ISTEMCI') hataGoster('Lütfen telefonunuzu kullanın', r.hata);
+      else if (r.kod === 'ORTAM') hataGoster('Bu tarayıcı kullanılamaz', r.hata, basla);
       else kutu('kayit-hata', r.hata || 'Kayıt yapılamadı.');
     });
   }
@@ -438,13 +524,14 @@
       var veri = { islem: 'okut', token: depo.al(DEPO_TOKEN), cihaz: cihazKimligi(), ofis: ofisKod };
       if (k.hata) veri.konumHata = k.hata;
       else { veri.lat = k.lat; veri.lng = k.lng; veri.dogruluk = k.dogruluk; depo.yaz('mt_konum_ok', '1'); }
-      return cihazIzi().then(function (z) { veri.iz = z.iz; return api(veri); });
+      return cihazIzi().then(function (z) { veri.iz = z.iz; veri.izs = z.izs; veri.ortam = ortam; return api(veri); });
     }).then(function (r) {
       if (!r) return;
       mesgul = false;
       if (r.ok) { try { sessionStorage.removeItem('mt_izin_tekrar'); } catch (e) {} sonDurum = { ad: r.ad, ofisAdi: r.ofisAdi, giris: r.giris, cikis: r.cikis, sonraki: r.sonraki }; sonucGoster(r); }
       else if (r.kod === 'TOKEN') { depo.sil(DEPO_TOKEN); basla(); }
       else if (r.kod === 'ISTEMCI') hataGoster('Lütfen telefonunuzu kullanın', r.hata);
+      else if (r.kod === 'ORTAM') hataGoster('Bu tarayıcı kullanılamaz', r.hata, basla);
       else if (r.ag) {
         // Ağ hatası: kaydın sunucuya ulaşıp ulaşmadığı belli değil; durum yeniden sorgulanır
         hataGoster('Bağlantı sorunu', r.hata + ' Kaydınızın alınıp alınmadığını görmek için "Tekrar dene"ye basın.', basla);
