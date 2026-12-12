@@ -178,7 +178,7 @@
   <details>
     <summary>Kişisel verilerin işlenmesi hakkında bilgilendirme</summary>
     <div class="kvkk">
-      <p><b>Hangi veriler işlenir:</b> adınız, kayıtlı ofisiniz, giriş/çıkış okutma saatleri, okutulan ofis, okutma anında ofise olan uzaklık ve konum doğruluğu (koordinat saklanmaz), bu telefona özel rastgele bir cihaz kimliği ve aynı telefonun birden fazla kişi için kullanılmasını önlemek amacıyla telefon modeli/ekranı ile tarayıcı türünden üretilen bir özet; okutma anında bağlı olduğunuz ağın (IP adresinin kendisi değil, geri döndürülemeyen özeti) ve internet sağlayıcınızın adı.</p>
+      <p><b>Hangi veriler işlenir:</b> adınız, kayıtlı ofisiniz, giriş/çıkış okutma saatleri, okutulan ofis, okutma anında ofise olan uzaklık ve konum doğruluğu (koordinat saklanmaz), bu telefona özel rastgele bir cihaz kimliği ve aynı telefonun birden fazla kişi için kullanılmasını önlemek amacıyla telefon modeli/ekranı, tarayıcı türü ve telefonun bazı genel ayarlarından (yazı boyutu, görünüm) üretilen bilgiler; okutma anında bağlı olduğunuz ağın (IP adresinin kendisi değil, geri döndürülemeyen özeti) ve internet sağlayıcınızın adı.</p>
       <p><b>Amaç:</b> çalışma sürelerinin kayıt altına alınması ve puantaj. Biyometrik veri (yüz, parmak izi) işlenmez; sürekli konum takibi yapılmaz.</p>
       <p><b>Saklama ve erişim:</b> kayıtlar şirketin Google hesabında tutulur ve yalnızca yetkili yönetici tarafından görülür.</p>
     </div>
@@ -284,6 +284,61 @@
     return izSozu;
   }
 
+  // ---- Gözlem izi (deneme): telefon modelini ve telefon geneli ayarları daha iyi tanımak için.
+  //      Bugün yalnızca kaydedilir, karar vermede kullanılmaz. Kişisel veri değil, cihaz özelliğidir.
+  var iz2Sozu = null;
+  function cihazIzi2() {
+    if (iz2Sozu) return iz2Sozu;
+    iz2Sozu = new Promise(function (coz) {
+      var bitti = false;
+      function son(v) { if (!bitti) { bitti = true; coz(v); } }
+      setTimeout(function () { son(''); }, 2500);
+      try {
+        var m = [], k = [];
+        var v = document.createElement('video');
+        function oynat(t) { try { var r = v.canPlayType(t); return r === 'probably' ? 2 : (r === 'maybe' ? 1 : 0); } catch (e) { return -1; } }
+        m.push('av1=' + oynat('video/mp4; codecs="av01.0.05M.08"'));
+        m.push('hevc=' + oynat('video/mp4; codecs="hvc1.1.6.L93.B0"'));
+        function mq(q) { try { return window.matchMedia && window.matchMedia(q).matches ? 1 : 0; } catch (e) { return -1; } }
+        m.push('hdr=' + mq('(dynamic-range: high)'));
+        m.push('p3=' + mq('(color-gamut: p3)'));
+        var d = document.createElement('div');
+        d.style.cssText = 'position:absolute;left:-9999px;top:0;padding-top:env(safe-area-inset-top);visibility:hidden;font:-apple-system-body';
+        d.textContent = 'x';
+        document.body.appendChild(d);
+        var cs = getComputedStyle(d);
+        m.push('sa=' + Math.round(parseFloat(cs.paddingTop) || 0));
+        k.push('yazi=' + Math.round(parseFloat(cs.fontSize) || 0));
+        document.body.removeChild(d);
+        k.push('koyu=' + mq('(prefers-color-scheme: dark)'));
+        k.push('hareket=' + mq('(prefers-reduced-motion: reduce)'));
+        k.push('kontrast=' + mq('(prefers-contrast: more)'));
+        k.push('saydam=' + mq('(prefers-reduced-transparency: reduce)'));
+        k.push('ters=' + mq('(inverted-colors: inverted)'));
+        var saat = '';
+        try { saat = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle || ''; } catch (e) {}
+        k.push('saat=' + String(saat).replace(/[^a-z0-9]/g, ''));
+        // Hız: 3 kez 25 ms içinde yapılabilen işlem sayısı (en iyisi). Sayfa takılmasın diye aralıklı.
+        var enIyi = 0, tur = 0;
+        function olc() {
+          var t0 = performance.now(), n = 0, x = 1;
+          while (performance.now() - t0 < 25) { for (var i = 0; i < 2000; i++) { x = Math.imul(x ^ i, 2654435761) >>> 0; } n++; }
+          if (x === 42) n++;
+          enIyi = Math.max(enIyi, n);
+          if (++tur < 3) setTimeout(olc, 30);
+          else { m.push('hiz=' + enIyi); son('m:' + m.join(',') + '|k:' + k.join(',')); }
+        }
+        setTimeout(olc, 0);
+      } catch (e) { son(''); }
+    });
+    return iz2Sozu;
+  }
+  function tarayiciAdi() {
+    var ua = navigator.userAgent || '';
+    return /CriOS|Chrome/.test(ua) ? (/SamsungBrowser/.test(ua) ? 'Samsung' : (/EdgA|EdgiOS/.test(ua) ? 'Edge' : 'Chrome'))
+      : (/FxiOS|Firefox/.test(ua) ? 'Firefox' : (/Safari/.test(ua) ? 'Safari' : 'Diger'));
+  }
+
   // ---- Ortam kontrolü: gizli sekme, ekran bilgisini gizleyen tarayıcı, bilgisayarda telefon taklidi,
   //      uygulama içi tarayıcı. Geçmezse kayıt / giriş-çıkış yapılamaz (sunucu da ayrıca denetler).
   var ortamSozu = null, ortam = { v: 1, ok: false, kod: 'yok' };
@@ -379,7 +434,7 @@
   }
 
   function api(veri) {
-    var govde = JSON.stringify(Object.assign({ istemci: telefonMu() ? 'tel' : 'pc', sayfaSurum: 5 }, veri));
+    var govde = JSON.stringify(Object.assign({ istemci: telefonMu() ? 'tel' : 'pc', sayfaSurum: 6 }, veri));
     if (!/^https:\/\//.test(AG_URL)) return gonder(API_URL, govde, 30000);
     // Önce ağ doğrulama aracısı; ona ulaşılamazsa doğrudan sunucu
     return gonder(AG_URL, govde, 25000).then(function (r) {
@@ -518,8 +573,9 @@
     mesgul = true;
     $('kayit-btn').disabled = true;
     kutu('kayit-hata', '');
-    cihazIzi().then(function (z) {
-      return api({ islem: 'kayit', kod: kod, cihaz: cihazKimligi(), iz: z.iz, izs: z.izs, izBilgi: z.bilgi, ortam: ortam, ofis: ofisKod });
+    Promise.all([cihazIzi(), cihazIzi2()]).then(function (zz) {
+      var z = zz[0];
+      return api({ islem: 'kayit', kod: kod, cihaz: cihazKimligi(), iz: z.iz, izs: z.izs, izBilgi: z.bilgi, iz2: zz[1], tar: tarayiciAdi(), ortam: ortam, ofis: ofisKod });
     }).then(function (r) {
       mesgul = false;
       $('kayit-btn').disabled = false;
@@ -550,7 +606,7 @@
       var veri = { islem: 'okut', token: depo.al(DEPO_TOKEN), cihaz: cihazKimligi(), ofis: ofisKod };
       if (k.hata) veri.konumHata = k.hata;
       else { veri.lat = k.lat; veri.lng = k.lng; veri.dogruluk = k.dogruluk; depo.yaz('mt_konum_ok', '1'); }
-      return cihazIzi().then(function (z) { veri.iz = z.iz; veri.izs = z.izs; veri.ortam = ortam; return api(veri); });
+      return Promise.all([cihazIzi(), cihazIzi2()]).then(function (zz) { veri.iz = zz[0].iz; veri.izs = zz[0].izs; veri.iz2 = zz[1]; veri.tar = tarayiciAdi(); veri.ortam = ortam; return api(veri); });
     }).then(function (r) {
       if (!r) return;
       mesgul = false;
@@ -632,6 +688,7 @@
   });
 
   basla();
+  setTimeout(function () { try { cihazIzi2(); } catch (e) {} }, 400);
 })();
 </script>
 </body>
