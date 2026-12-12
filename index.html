@@ -434,7 +434,7 @@
   }
 
   function api(veri) {
-    var govde = JSON.stringify(Object.assign({ istemci: telefonMu() ? 'tel' : 'pc', sayfaSurum: 6 }, veri));
+    var govde = JSON.stringify(Object.assign({ istemci: telefonMu() ? 'tel' : 'pc', sayfaSurum: 7 }, veri));
     if (!/^https:\/\//.test(AG_URL)) return gonder(API_URL, govde, 30000);
     // Önce ağ doğrulama aracısı; ona ulaşılamazsa doğrudan sunucu
     return gonder(AG_URL, govde, 25000).then(function (r) {
@@ -662,7 +662,8 @@
       kutu('kurulum-bilgi', 'Kaydediliyor… (doğruluk ±' + Math.round(k.dogruluk) + ' m)');
       return api({ islem: 'ofisKonum', anahtar: anahtar, ofis: ofisKod, lat: k.lat, lng: k.lng, dogruluk: k.dogruluk }).then(function (r) {
         mesgul = false; $('kurulum-btn').disabled = false;
-        if (r.ok) kutu('kurulum-bilgi', '✓ ' + r.ofisAdi + ' konumu kaydedildi (doğruluk ±' + r.dogruluk + ' m).' + (r.dogruluk > 60 ? ' Doğruluk düşük; pencereye yaklaşıp tekrar kaydedebilirsiniz.' : ''));
+        if (r.ok && r.bekliyor) kutu('kurulum-bilgi', r.mesaj);
+        else if (r.ok) kutu('kurulum-bilgi', '✓ ' + r.ofisAdi + ' konumu kaydedildi (doğruluk ±' + r.dogruluk + ' m).' + (r.dogruluk > 60 ? ' Doğruluk düşük; pencereye yaklaşıp tekrar kaydedebilirsiniz.' : ''));
         else { kutu('kurulum-bilgi', ''); kutu('kurulum-hata', r.hata); }
       });
     });
