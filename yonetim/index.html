@@ -260,8 +260,8 @@
     if (d.indexOf('HENÜZ GELMEDİ') === 0) return { s: 'r-gelmedi', y: d.indexOf('haftalık') > 0 ? 'Gelmedi (izin günü olabilir)' : 'Gelmedi' };
     if (d === 'GELMEDİ') return { s: 'r-gelmedi', y: 'Gelmedi' };
     var parca = [];
-    if (r.gec > 0) parca.push(r.gec + ' dk geç');
-    if (r.erken > 0) parca.push(r.erken + ' dk erken çıktı');
+    if (r.gec > 0) parca.push(sure(r.gec) + ' geç');
+    if (r.erken > 0) parca.push(sure(r.erken) + ' erken çıktı');
     if (d.indexOf('İÇERİDE') >= 0) return { s: r.gec > 0 ? 'r-gec' : 'r-iceride', y: 'Ofiste' + (parca.length ? ' · ' + parca.join(', ') : '') };
     if (d.indexOf('ÇIKIŞ OKUTULMADI') >= 0) return { s: 'r-cikisyok', y: 'Çıkış okutulmadı' + (parca.length ? ' · ' + parca.join(', ') : '') };
     if (d.indexOf('HAFTA SONU') >= 0 || d.indexOf('TATİL') >= 0) return { s: 'r-tamam', y: d.indexOf('TATİL') >= 0 ? 'Tatilde çalıştı' : 'Hafta sonu çalıştı' };
