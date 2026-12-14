@@ -318,6 +318,21 @@
         var saat = '';
         try { saat = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle || ''; } catch (e) {}
         k.push('saat=' + String(saat).replace(/[^a-z0-9]/g, ''));
+        // Dil ve bölge ayarları (telefonun Ayarlar > Genel > Dil ve Bölge kısmı): aynı model telefonları ayırmaya yardım eder
+        function kodla(x) { return String(x || '').replace(/\./g, 'n').replace(/,/g, 'c').replace(/[\s\u00a0\u202f]/g, 's').replace(/[^A-Za-z0-9_\-]/g, 'x').substring(0, 24); }
+        try {
+          var diller = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']);
+          k.push('dil=' + kodla(diller[0]));
+          k.push('diller=' + kodla(Array.prototype.slice.call(diller, 0, 4).join('_')));
+          var yer = new Intl.DateTimeFormat().resolvedOptions().locale || '';
+          k.push('bolge=' + kodla(yer));
+          k.push('sayi=' + kodla(new Intl.NumberFormat().format(1234567.891)));
+          var parcalar = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(2001, 10, 23));
+          k.push('tarih=' + kodla(parcalar.map(function (p) { return p.type === 'literal' ? p.value : p.type.charAt(0); }).join('')));
+          var hf = '';
+          try { var lo = new Intl.Locale(yer); var wi = lo.getWeekInfo ? lo.getWeekInfo() : lo.weekInfo; hf = wi && wi.firstDay ? String(wi.firstDay) : ''; } catch (e) {}
+          k.push('hafta=' + hf);
+        } catch (e) {}
         // Hız: 3 kez 25 ms içinde yapılabilen işlem sayısı (en iyisi). Sayfa takılmasın diye aralıklı.
         var enIyi = 0, tur = 0;
         function olc() {
@@ -326,7 +341,20 @@
           if (x === 42) n++;
           enIyi = Math.max(enIyi, n);
           if (++tur < 3) setTimeout(olc, 30);
-          else { m.push('hiz=' + enIyi); son('m:' + m.join(',') + '|k:' + k.join(',')); }
+          else {
+            m.push('hiz=' + enIyi);
+            var bitir = function () { son('m:' + m.join(',') + '|k:' + k.join(',')); };
+            // Depolama alanı kademesi (256 GB / 512 GB / 1 TB telefonlar farklı bildirebilir)
+            try {
+              if (navigator.storage && navigator.storage.estimate) {
+                navigator.storage.estimate().then(function (e) {
+                  var q = e && e.quota ? e.quota : 0;
+                  if (q > 0) m.push('depo=' + Math.round(Math.log(q / 1e9) / Math.LN2 * 2));
+                  bitir();
+                }, bitir);
+              } else bitir();
+            } catch (e) { bitir(); }
+          }
         }
         setTimeout(olc, 0);
       } catch (e) { son(''); }
@@ -434,7 +462,7 @@
   }
 
   function api(veri) {
-    var govde = JSON.stringify(Object.assign({ istemci: telefonMu() ? 'tel' : 'pc', sayfaSurum: 7 }, veri));
+    var govde = JSON.stringify(Object.assign({ istemci: telefonMu() ? 'tel' : 'pc', sayfaSurum: 8 }, veri));
     if (!/^https:\/\//.test(AG_URL)) return gonder(API_URL, govde, 30000);
     // Önce ağ doğrulama aracısı; ona ulaşılamazsa doğrudan sunucu
     return gonder(AG_URL, govde, 25000).then(function (r) {
