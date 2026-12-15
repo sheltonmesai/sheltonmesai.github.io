@@ -296,14 +296,14 @@
 
   // ---------- Yükleme ----------
   function yukle(taze, sessiz) {
-    if (!D.anahtar) return hataEkrani('Bağlantı gerekli', 'Bu sayfa yalnızca size verilen kişisel bağlantıyla açılır. Bağlantıyı yöneticinizden isteyin.');
+    if (!D.anahtar) return girisEkrani();
     if (!D.bas) donemAyarla(D.donem);
     D.yukleniyor = true; yenileDugmesi();
     var o = { islem: 'yonetimVeri', bas: D.bas, bit: D.bit }; if (taze) o.taze = 1;
     return api(o).then(function (r) {
       D.yukleniyor = false;
       if (!r.ok) {
-        if (r.kod === 'YETKI') { try { localStorage.removeItem('mesai_yk'); localStorage.removeItem('izin_k'); } catch (e) {} return hataEkrani('Erişim yok', r.hata); }
+        if (r.kod === 'YETKI') { cikis(); return girisEkrani(r.hata); }
         if (D.veri) { bildir(r.hata, true); yenileDugmesi(); return; }
         return hataEkrani('Bir sorun oluştu', r.hata, true);
       }
@@ -318,6 +318,35 @@
     return api({ islem: 'izinPanel' }).then(function (r) { if (r.ok) D.izin = r; return r; });
   }
 
+  function cikis() {
+    try { localStorage.removeItem('mesai_yk'); localStorage.removeItem('izin_k'); } catch (e) {}
+    D.anahtar = ''; D.veri = null; D.izin = null;
+    history.replaceState(null, '', location.pathname);
+  }
+  function girisEkrani(not) {
+    var logo = $('logo').innerHTML;
+    $('uygulama').innerHTML = '<div class="yukleniyor"><form class="kart form" id="girisForm" style="width:min(380px,92vw);padding:30px 26px 26px" novalidate>' +
+      '<div style="color:var(--yesil);margin-bottom:14px">' + logo.replace('class="logo"', 'class="logo" style="height:48px;width:auto"') + '</div>' +
+      '<h1 style="font-size:26px">Mesai yönetimi</h1><p class="ipucu" style="font-size:14px;margin:6px 0 4px">Size verilen ad ve şifreyle giriş yapın.</p>' +
+      (not ? '<div class="mesaj hata">' + esc(not) + '</div>' : '') +
+      '<label for="gAd">Adınız</label><input id="gAd" autocomplete="username" autocapitalize="words" required>' +
+      '<label for="gSifre">Şifre</label><input id="gSifre" type="password" inputmode="numeric" autocomplete="current-password" required>' +
+      '<button class="btn ana" type="submit" id="gBtn" style="justify-content:center;width:100%;min-height:46px;margin-top:16px">Giriş yap</button>' +
+      '<div id="gMesaj" role="status"></div></form></div>';
+    $('girisForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var ad = $('gAd').value.trim(), sf = $('gSifre').value.trim();
+      if (!ad || !sf) { $('gMesaj').innerHTML = '<div class="mesaj hata">Adınızı ve şifrenizi girin.</div>'; return; }
+      var b = $('gBtn'); b.disabled = true; b.textContent = 'Giriş yapılıyor…';
+      api({ islem: 'yonetimGiris', ad: ad, sifre: sf }).then(function (r) {
+        b.disabled = false; b.textContent = 'Giriş yap';
+        if (!r.ok) { $('gMesaj').innerHTML = '<div class="mesaj hata">' + esc(r.hata) + '</div>'; $('gSifre').value = ''; $('gSifre').focus(); return; }
+        D.anahtar = r.k; try { localStorage.setItem('mesai_yk', r.k); } catch (e) {}
+        $('uygulama').innerHTML = '<div class="yukleniyor">Yükleniyor…</div>'; yukle();
+      });
+    });
+    setTimeout(function () { var x = $('gAd'); if (x) x.focus(); }, 50);
+  }
   function hataEkrani(baslik, metin, tekrar) {
     $('uygulama').innerHTML = '<div class="yukleniyor"><div class="kart" style="max-width:440px;padding:28px 26px;margin:20px"><h1 style="font-size:26px">' + esc(baslik) + '</h1><p style="color:var(--ikincil);line-height:1.55">' + esc(metin) + '</p>' +
       (tekrar ? '<button class="btn ana" id="tekrar" type="button">Tekrar dene</button>' : '') + '</div></div>';
@@ -338,12 +367,15 @@
     var menu = bolumler().map(function (b) { return '<button type="button" data-b="' + b.id + '">' + b.ikon + '<span>' + b.ad + '</span>' + (b.id === 'guvenlik' ? '<span class="sayac gizli" id="olaySayac"></span>' : '') + '</button>'; }).join('');
     var alt = bolumler().map(function (b) { return '<button type="button" data-b="' + b.id + '">' + b.ikon + '<span>' + b.ad + '</span></button>'; }).join('');
     $('uygulama').innerHTML =
-      '<div class="mobil-ust">' + logo.replace('class="logo"', 'class="logo"') + '<div class="kim"><b>' + esc(v.yetkili) + '</b><br>' + (v.rol === 'yonetici' ? 'Yönetici' : 'İzin yetkilisi') + '</div></div>' +
+      '<div class="mobil-ust">' + logo.replace('class="logo"', 'class="logo"') + '<div class="kim"><b>' + esc(v.yetkili) + '</b><br><button type="button" class="cikis-btn" style="border:0;background:none;padding:2px 0;color:var(--yesil);font-size:12.5px;text-decoration:underline">Çıkış yap</button></div></div>' +
       '<div class="kabuk"><aside class="yan"><div class="marka">' + logo + '<span>Mesai yönetimi</span></div><nav class="menu" aria-label="Bölümler">' + menu + '</nav>' +
-      '<div class="alt"><b>' + esc(v.yetkili) + '</b>' + (v.rol === 'yonetici' ? 'Yönetici' : 'İzin yetkilisi') + (v.kapsam ? ' · ' + esc(v.ofisler.map(function (o) { return o.ad; }).join(', ')) : '') + '</div></aside>' +
+      '<div class="alt"><b>' + esc(v.yetkili) + '</b>' + (v.rol === 'yonetici' ? 'Yönetici' : 'İzin yetkilisi') + (v.kapsam ? ' · ' + esc(v.ofisler.map(function (o) { return o.ad; }).join(', ')) : '') + '<br><button type="button" class="cikis-btn" style="border:0;background:none;padding:6px 0 0;color:var(--yesil);font-size:13px;text-decoration:underline">Çıkış yap</button></div></aside>' +
       '<main class="icerik" id="icerik"></main></div><nav class="alt-menu" aria-label="Bölümler">' + alt + '</nav>';
     Array.prototype.forEach.call(document.querySelectorAll('[data-b]'), function (el) {
       el.addEventListener('click', function () { bolumAc(el.getAttribute('data-b')); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.cikis-btn'), function (el) {
+      el.addEventListener('click', function () { cikis(); girisEkrani(); });
     });
     var red = (v.olaylar || []).filter(function (o) { return o.tip === 'red' && o.z.substring(0, 10) === v.bugun; }).length;
     if (red && $('olaySayac')) { $('olaySayac').textContent = red; $('olaySayac').classList.remove('gizli'); $('olaySayac').setAttribute('aria-label', red + ' bugün reddedilen deneme'); }
