@@ -301,7 +301,7 @@
       }
       var ilk = !D.veri;
       D.veri = r; D.zaman = new Date();
-      if (r.rol !== 'yonetici' && ['rapor', 'guvenlik', 'ekip'].indexOf(D.bolum) >= 0) D.bolum = 'bugun';
+      if (r.rol !== 'yonetici') D.bolum = 'izinler';
       if (ilk) { kabukCiz(); if (D.donem === 'bu-hafta') donemAyarla('bu-hafta'); }
       if (!(sessiz && D.bolum === 'izinler')) bolumCiz();
     });
@@ -319,8 +319,8 @@
   // ---------- Kabuk ----------
   function bolumler() {
     var v = D.veri, y = v.rol === 'yonetici';
-    var l = [{ id: 'bugun', ad: 'Bugün', ikon: IKON.bugun }];
-    if (y) l.push({ id: 'rapor', ad: 'Raporlar', ikon: IKON.rapor });
+    var l = [];
+    if (y) { l.push({ id: 'bugun', ad: 'Bugün', ikon: IKON.bugun }); l.push({ id: 'rapor', ad: 'Raporlar', ikon: IKON.rapor }); }
     l.push({ id: 'izinler', ad: 'İzinler', ikon: IKON.izin });
     if (y) { l.push({ id: 'guvenlik', ad: 'Güvenlik', ikon: IKON.guvenlik }); l.push({ id: 'ekip', ad: 'Çalışanlar', ikon: IKON.ekip }); }
     return l;
@@ -350,6 +350,7 @@
   }
   function bolumCiz() {
     aktifMenu();
+    if (D.veri.rol !== 'yonetici') return izinlerCiz();
     ({ bugun: bugunCiz, rapor: raporCiz, izinler: izinlerCiz, guvenlik: guvenlikCiz, ekip: ekipCiz }[D.bolum] || bugunCiz)();
   }
   function baslik(h, aciklama, araclar) {
