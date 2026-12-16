@@ -488,9 +488,35 @@
       } catch (e) { if (!bitti) { bitti = true; clearTimeout(z); coz({ hata: 'alinamadi' }); } }
     });
   }
+  // Konumu birkaç saniye izleyip en hassas ölçümü al (bina içinde ilk ölçüm çoğu zaman kaba gelir)
+  function konumIzle(sure, hedef) {
+    return new Promise(function (coz) {
+      if (!navigator.geolocation || !navigator.geolocation.watchPosition) return coz({ hata: 'alinamadi' });
+      var en = null, bitti = false, id = null;
+      function bitir(r) {
+        if (bitti) return; bitti = true; clearTimeout(z);
+        try { if (id !== null) navigator.geolocation.clearWatch(id); } catch (e) {}
+        coz(r || (en ? en : { hata: 'alinamadi' }));
+      }
+      var z = setTimeout(function () { bitir(); }, sure);
+      try {
+        id = navigator.geolocation.watchPosition(function (p) {
+          var a = p.coords.accuracy;
+          if (!en || a < en.dogruluk) en = { lat: p.coords.latitude, lng: p.coords.longitude, dogruluk: a };
+          if (a <= hedef) bitir();
+        }, function (e) {
+          if (e && e.code === 1) return bitir({ hata: 'izin' });
+          if (en) return; // ara hatalar: beklemeye devam
+        }, { enableHighAccuracy: true, timeout: sure, maximumAge: 0 });
+      } catch (e) { bitir({ hata: 'alinamadi' }); }
+    });
+  }
   function konumAl() {
-    return konumDene(true, 12000, 0).then(function (r) {
-      if (r.hata === 'alinamadi') return konumDene(false, 8000, 120000);
+    return konumIzle(9000, 35).then(function (r) {
+      if (r.hata === 'alinamadi') return konumDene(true, 8000, 0).then(function (r2) {
+        if (r2.hata === 'alinamadi') return konumDene(false, 8000, 120000);
+        return r2;
+      });
       return r;
     });
   }
