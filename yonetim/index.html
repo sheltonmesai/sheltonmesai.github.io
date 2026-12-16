@@ -314,6 +314,11 @@
       if (!(sessiz && D.bolum === 'izinler')) bolumCiz();
     });
   }
+  // Mesai 1.20: ekleme/silme yanıtı güncel izin listesini taşır; ikinci istek beklenmez.
+  function izinSonrasi(s) {
+    if (s && s.izin && s.izin.ok) { D.izin = s.izin; return Promise.resolve(s.izin); }
+    return izinYukle();
+  }
   function izinYukle() {
     return api({ islem: 'izinPanel' }).then(function (r) { if (r.ok) D.izin = r; return r; });
   }
@@ -671,7 +676,7 @@
       api(o).then(function (s) {
         b.disabled = false; b.textContent = 'İzni kaydet';
         if (!s.ok) return mesaj('hata', s.hata);
-        izinYukle().then(function () { izinlerCiz(s.mesaj); yukle(true, true); });
+        izinSonrasi(s).then(function () { izinlerCiz(s.mesaj); yukle(true, true); });
       });
     };
     Array.prototype.forEach.call(document.querySelectorAll('.sil'), function (b) {
@@ -680,7 +685,7 @@
         b.disabled = true; b.textContent = 'Siliniyor…';
         api({ islem: 'izinSil', no: b.getAttribute('data-no') }).then(function (s) {
           if (!s.ok) { b.disabled = false; b.classList.remove('emin'); b.textContent = 'Sil'; return bildir(s.hata, true); }
-          izinYukle().then(function () { izinlerCiz(s.mesaj); yukle(true, true); });
+          izinSonrasi(s).then(function () { izinlerCiz(s.mesaj); yukle(true, true); });
         });
       });
     });
