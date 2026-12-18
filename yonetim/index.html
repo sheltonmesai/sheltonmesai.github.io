@@ -20,7 +20,7 @@
     --murekkep:#16241f; --ikincil:#4a5a54; --soluk:#6b7a74;
     --kagit:#f4f1ea; --kagit-koyu:#ebe6da; --cizgi:#dcd8cc; --cizgi-acik:#e9e5da; --beyaz:#fffdf9;
     --kirmizi:#a3281f; --kirmizi-zemin:#f8e6e2; --hardal:#8a5a00; --hardal-zemin:#f7ecd0;
-    --mor:#4b3a66; --mor-zemin:#ece7f2; --gri-zemin:#ecebe6;
+    --mor:#4b3a66; --mor-zemin:#ece7f2; --mavi:#1f4e79; --mavi-zemin:#e3edf6; --gri-zemin:#ecebe6;
     --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
     --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
     --golge:0 1px 2px rgba(22,36,31,.05);
@@ -66,14 +66,14 @@
   .segment button { border:0; background:transparent; border-radius:5px; padding:7px 12px; font-size:13.5px; color:var(--ikincil); min-height:34px; }
   .segment button[aria-pressed="true"] { background:var(--beyaz); color:var(--murekkep); font-weight:600; box-shadow:var(--golge); }
 
-  .kart { background:var(--beyaz); border:1px solid var(--cizgi); border-radius:8px; box-shadow:var(--golge); }
+  .kart { min-width:0; background:var(--beyaz); border:1px solid var(--cizgi); border-radius:8px; box-shadow:var(--golge); }
   .kart-bas { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:15px 18px; border-bottom:1px solid var(--cizgi-acik); flex-wrap:wrap; }
   .kart-bas h2 { font-family:var(--serif); font-weight:500; font-size:19px; margin:0; color:var(--yesil-koyu); }
   .kart-bas .not { color:var(--soluk); font-size:13px; }
   .kart-ic { padding:16px 18px; }
 
   /* Göstergeler */
-  .gostergeler { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:12px; margin-bottom:18px; }
+  .gostergeler { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:12px; margin-bottom:18px; }
   .gostergeler.dort { grid-template-columns:repeat(4, minmax(0,1fr)); }
   .gosterge { background:var(--beyaz); border:1px solid var(--cizgi); border-radius:8px; padding:14px 16px 13px; box-shadow:var(--golge); text-align:left; width:100%; transition:border-color .15s ease; }
   button.gosterge:hover { border-color:#c7c2b3; }
@@ -112,6 +112,7 @@
   .r-gec { background:var(--hardal-zemin); color:var(--hardal); }
   .r-gelmedi { background:var(--kirmizi-zemin); color:var(--kirmizi); }
   .r-izin { background:var(--mor-zemin); color:var(--mor); }
+  .r-saha { background:var(--mavi-zemin); color:var(--mavi); }
   .r-bekle { background:var(--gri-zemin); color:var(--ikincil); }
   .r-cikisyok { background:var(--hardal-zemin); color:var(--hardal); }
   .uyari-ikon { display:inline-flex; vertical-align:-3px; margin-left:6px; color:var(--hardal); }
@@ -172,7 +173,7 @@
   /* Mobil */
   .mobil-ust, .alt-menu { display:none; }
   @media (max-width: 1100px) {
-    .iki-kolon { grid-template-columns:1fr; }
+    .iki-kolon { grid-template-columns:minmax(0,1fr); }
     .gostergeler { grid-template-columns:repeat(3, minmax(0,1fr)); }
   }
   @media (max-width: 860px) {
@@ -263,6 +264,7 @@
   function durumTip(r) {
     var d = r.durum || '';
     if (d === 'HAFTALIK İZİN') return { s: 'r-izin', y: 'Haftalık izin' };
+    if (d.indexOf('SAHADA') === 0) return { s: 'r-saha', y: r.g != null ? (d.indexOf('İÇERİDE') >= 0 ? 'Sahada · şu an ofiste' : 'Sahada · ofise uğradı') : 'Sahada' };
     if (d.indexOf('İZİNLİ') === 0) return { s: 'r-izin', y: d.replace(/^İZİNLİ \((.*)\)$/, '$1') };
     if (d === 'Bekleniyor') return { s: 'r-bekle', y: 'Bekleniyor' };
     if (d.indexOf('HENÜZ GELMEDİ') === 0) return { s: 'r-gelmedi', y: d.indexOf('haftalık') > 0 ? 'Gelmedi (izin günü olabilir)' : 'Gelmedi' };
@@ -282,6 +284,7 @@
     return '<span class="uyari-ikon" title="' + esc(r.uyari.join(' · ')) + '" aria-label="Uyarı: ' + esc(r.uyari.join(', ')) + '" role="img">' + IKON.uyari + '</span>';
   }
   function gelmediMi(r) { return r.durum === 'GELMEDİ' || (r.durum || '').indexOf('HENÜZ GELMEDİ') === 0; }
+  function sahadaMi(r) { return (r.durum || '').indexOf('SAHADA') === 0; }
   function izinliMi(r) { return r.durum === 'HAFTALIK İZİN' || (r.durum || '').indexOf('İZİNLİ') === 0; }
 
   // ---------- Dönem ----------
@@ -444,15 +447,17 @@
     var gec = satir.filter(function (r) { return r.gec > 0; });
     var gelmedi = satir.filter(gelmediMi);
     var izinli = satir.filter(izinliMi);
+    var sahada = satir.filter(sahadaMi);
     var K = [
       { id: 'ofiste', ad: 'Şu an ofiste', n: ofiste.length, renk: 'var(--yesil)' },
       { id: 'gelen', ad: 'Bugün gelen', n: gelen.length, renk: '#2f5a47' },
       { id: 'gec', ad: 'Geç kalan', n: gec.length, renk: 'var(--hardal)' },
       { id: 'gelmedi', ad: 'Gelmedi', n: gelmedi.length, renk: 'var(--kirmizi)' },
+      { id: 'sahada', ad: 'Sahada', n: sahada.length, renk: 'var(--mavi)' },
       { id: 'izinli', ad: 'İzinli', n: izinli.length, renk: 'var(--mor)' }
     ];
-    var filtre = { ofiste: ofiste, gelen: gelen, gec: gec, gelmedi: gelmedi, izinli: izinli }[D.durumFiltre] || satir;
-    var sira = { 'r-iceride': 0, 'r-gec': 1, 'r-cikisyok': 2, 'r-tamam': 3, 'r-gelmedi': 4, 'r-bekle': 5, 'r-izin': 6 };
+    var filtre = { ofiste: ofiste, gelen: gelen, gec: gec, gelmedi: gelmedi, sahada: sahada, izinli: izinli }[D.durumFiltre] || satir;
+    var sira = { 'r-iceride': 0, 'r-gec': 1, 'r-cikisyok': 2, 'r-tamam': 3, 'r-gelmedi': 4, 'r-bekle': 5, 'r-saha': 6, 'r-izin': 7 };
     filtre = filtre.slice().sort(function (a, b) { return (sira[durumTip(a).s] - sira[durumTip(b).s]) || trSirala(a.ad, b.ad); });
     var saatAcik = v.ofisler.filter(function (o) { return !D.ofis || o.kod === D.ofis; }).map(function (o) { return esc(o.ad.replace(/ Ofisi?$/, '')) + ' ' + dkSaat(o.bas) + '–' + dkSaat(o.bit); }).join(' · ');
 
@@ -487,10 +492,11 @@
   function ozetHesapla(satir) {
     var o = {};
     satir.forEach(function (r) {
-      var x = o[r.ad] = o[r.ad] || { ad: r.ad, ofis: r.ofis, gun: 0, gelmedi: 0, izin: 0, sure: 0, girisTop: 0, gec: 0, gecDk: 0, erken: 0, fazla: 0, cikisYok: 0, uyari: 0 };
+      var x = o[r.ad] = o[r.ad] || { ad: r.ad, ofis: r.ofis, gun: 0, gelmedi: 0, saha: 0, izin: 0, sure: 0, girisTop: 0, gec: 0, gecDk: 0, erken: 0, fazla: 0, cikisYok: 0, uyari: 0 };
       if (r.g != null) { x.gun++; x.girisTop += r.g; x.ofis = r.ofis; }
       if (r.durum === 'GELMEDİ') x.gelmedi++;
       if (izinliMi(r)) x.izin++;
+      if (sahadaMi(r)) x.saha++;
       if (r.sure) x.sure += r.sure;
       if (r.gec > 0) { x.gec++; x.gecDk += r.gec; }
       if (r.erken > 0) x.erken++;
@@ -501,7 +507,7 @@
     return Object.keys(o).map(function (k) { var x = o[k]; x.ortGiris = x.gun ? Math.round(x.girisTop / x.gun) : null; return x; });
   }
   var KOLON = [
-    { a: 'ad', b: 'Çalışan' }, { a: 'gun', b: 'Geldiği gün', s: 1 }, { a: 'gelmedi', b: 'Gelmedi', s: 1 }, { a: 'izin', b: 'İzinli', s: 1 },
+    { a: 'ad', b: 'Çalışan' }, { a: 'gun', b: 'Geldiği gün', s: 1 }, { a: 'gelmedi', b: 'Gelmedi', s: 1 }, { a: 'saha', b: 'Sahada', s: 1 }, { a: 'izin', b: 'İzinli', s: 1 },
     { a: 'sure', b: 'Toplam çalışma', s: 1 }, { a: 'ortGiris', b: 'Ort. giriş', s: 1 }, { a: 'gec', b: 'Geç kalma', s: 1 },
     { a: 'erken', b: 'Erken çıkış', s: 1 }, { a: 'fazla', b: 'Fazla mesai', s: 1 }, { a: 'cikisYok', b: 'Çıkış yok', s: 1 }
   ];
@@ -519,7 +525,7 @@
       return '<th class="sirala' + (k.s ? ' sag' : '') + '" data-sirala="' + k.a + '" aria-sort="' + (s.alan === k.a ? (s.yon > 0 ? 'ascending' : 'descending') : 'none') + '" tabindex="0">' + k.b + '<span class="ok">' + ok + '</span></th>';
     }).join('') + '</tr></thead><tbody>' + oz.map(function (x) {
       return '<tr class="tik" data-kisi="' + esc(x.ad) + '"><td><span class="kisi">' + esc(x.ad) + '</span>' + (x.uyari ? '<span class="uyari-ikon" title="' + x.uyari + ' gün uyarılı" role="img" aria-label="' + x.uyari + ' gün uyarılı">' + IKON.uyari + '</span>' : '') + '<span class="kucuk">' + esc(x.ofis) + '</span></td>' +
-        '<td class="sag sayi">' + x.gun + '</td><td class="sag sayi">' + (x.gelmedi ? '<b style="color:var(--kirmizi)">' + x.gelmedi + '</b>' : '0') + '</td><td class="sag sayi">' + x.izin + '</td>' +
+        '<td class="sag sayi">' + x.gun + '</td><td class="sag sayi">' + (x.gelmedi ? '<b style="color:var(--kirmizi)">' + x.gelmedi + '</b>' : '0') + '</td><td class="sag sayi">' + (x.saha || '—') + '</td><td class="sag sayi">' + x.izin + '</td>' +
         '<td class="sag sayi">' + sure(x.sure) + '</td><td class="sag sayi">' + dkSaat(x.ortGiris) + '</td>' +
         '<td class="sag sayi">' + (x.gec ? '<b style="color:var(--hardal)">' + x.gec + ' gün</b><span class="kucuk">' + sure(x.gecDk) + '</span>' : '—') + '</td>' +
         '<td class="sag sayi">' + (x.erken || '—') + '</td><td class="sag sayi">' + sure(x.fazla) + '</td><td class="sag sayi">' + (x.cikisYok || '—') + '</td></tr>';
@@ -565,8 +571,8 @@
   function csvIndir(oz, satir) {
     var v = D.veri, ayrac = ';';
     function h(x) { x = String(x == null ? '' : x); return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }
-    var l = ['Mesai özeti ' + v.bas + ' – ' + v.bit, '', ['Çalışan', 'Ofis', 'Geldiği gün', 'Gelmedi', 'İzinli', 'Toplam çalışma (dk)', 'Ort. giriş', 'Geç gün', 'Geç toplam (dk)', 'Erken çıkış (gün)', 'Fazla mesai (dk)', 'Çıkış okutulmadı'].join(ayrac)];
-    oz.forEach(function (x) { l.push([x.ad, x.ofis, x.gun, x.gelmedi, x.izin, x.sure, x.ortGiris == null ? '' : dkSaat(x.ortGiris), x.gec, x.gecDk, x.erken, x.fazla, x.cikisYok].map(h).join(ayrac)); });
+    var l = ['Mesai özeti ' + v.bas + ' – ' + v.bit, '', ['Çalışan', 'Ofis', 'Geldiği gün', 'Gelmedi', 'Sahada', 'İzinli', 'Toplam çalışma (dk)', 'Ort. giriş', 'Geç gün', 'Geç toplam (dk)', 'Erken çıkış (gün)', 'Fazla mesai (dk)', 'Çıkış okutulmadı'].join(ayrac)];
+    oz.forEach(function (x) { l.push([x.ad, x.ofis, x.gun, x.gelmedi, x.saha, x.izin, x.sure, x.ortGiris == null ? '' : dkSaat(x.ortGiris), x.gec, x.gecDk, x.erken, x.fazla, x.cikisYok].map(h).join(ayrac)); });
     l.push('', 'Günlük döküm', ['Tarih', 'Çalışan', 'Ofis', 'Giriş', 'Çıkış', 'Süre (dk)', 'Geç (dk)', 'Erken (dk)', 'Fazla (dk)', 'Durum', 'Uyarı'].join(ayrac));
     satir.slice().sort(function (a, b) { return a.t < b.t ? -1 : a.t > b.t ? 1 : trSirala(a.ad, b.ad); }).forEach(function (r) {
       l.push([r.t, r.ad, r.ofis, r.g == null ? '' : dkSaat(r.g), r.c == null ? '' : dkSaat(r.c), r.sure || '', r.gec || '', r.erken || '', r.fazla || '', durumTip(r).y, (r.uyari || []).join(' | ')].map(h).join(ayrac));
@@ -633,7 +639,7 @@
     var ofisAdlari = Object.keys(ofisGrup).sort(trSirala);
     var liste = r.izinler.filter(function (z) { return !D.ofis || kisiOfis[z.ad] === ofisAdi(D.ofis); });
     var gelecek = liste.filter(function (z) { return z.bit >= r.bugun; }), gecmis = liste.filter(function (z) { return z.bit < r.bugun; }).reverse();
-    function rozetIzin(t) { return '<span class="rozet r-izin">' + esc(t) + '</span>'; }
+    function rozetIzin(t) { return '<span class="rozet ' + (/^Saha/.test(t) ? 'r-saha' : 'r-izin') + '">' + esc(t) + '</span>'; }
     function satir(z) {
       return '<tr><td><span class="kisi">' + esc(z.ad) + '</span><span class="kucuk">' + esc(kisiOfis[z.ad] || '') + '</span></td><td>' + rozetIzin(z.tur) + '</td><td class="sayi">' + aralik(z.bas, z.bit) + '</td>' +
         '<td class="gizle-mobil" style="color:var(--soluk);font-size:13px">' + esc(z.not || '') + (z.giren ? '<span class="kucuk">' + esc(z.giren) + '</span>' : '') + '</td>' +
@@ -641,7 +647,7 @@
     }
     function tablo(l, bos) { return l.length ? '<div class="tablo-sar"><table><thead><tr><th>Çalışan</th><th>Tür</th><th>Tarih</th><th class="gizle-mobil">Not</th><th></th></tr></thead><tbody>' + l.map(satir).join('') + '</tbody></table></div>' : '<div class="bos">' + bos + '</div>'; }
 
-    $('icerik').innerHTML = baslik('İzinler', 'Haftalık izin, yıllık izin, rapor ve mazeret kayıtları. En fazla 1 gün geriye izin girilebilir.') +
+    $('icerik').innerHTML = baslik('İzinler', 'Haftalık izin, saha günü, yıllık izin, rapor ve mazeret kayıtları. Sahada olan çalışan o gün gelmedi sayılmaz. En fazla 1 gün geriye kayıt girilebilir.') +
       ofisSecici() +
       '<div class="iki-kolon" style="grid-template-columns:minmax(0,1fr) 360px"><div style="display:grid;gap:18px;min-width:0">' +
       '<section class="kart"><div class="kart-bas"><h2>Planlanan izinler</h2><span class="not">' + gelecek.length + '</span></div>' + tablo(gelecek, 'Bugün ve sonrası için girilmiş izin yok.') + '</section>' +
