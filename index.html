@@ -489,12 +489,14 @@
     });
   }
   // Konumu birkaç saniye izleyip en hassas ölçümü al (bina içinde ilk ölçüm çoğu zaman kaba gelir)
-  function konumIzle(sure, hedef) {
+  // sure: en uzun bekleme; hedef: bu doğruluğa inince hemen biter; yeterli: 'yeterliSn' saniyeden sonra bu doğruluk da kabul
+  function konumIzle(sure, hedef, yeterli, yeterliSn) {
     return new Promise(function (coz) {
       if (!navigator.geolocation || !navigator.geolocation.watchPosition) return coz({ hata: 'alinamadi' });
-      var en = null, bitti = false, id = null;
+      var en = null, bitti = false, id = null, bas = Date.now();
+      var z2 = yeterli ? setTimeout(function () { if (en && en.dogruluk <= yeterli) bitir(); }, (yeterliSn || 4) * 1000) : null;
       function bitir(r) {
-        if (bitti) return; bitti = true; clearTimeout(z);
+        if (bitti) return; bitti = true; clearTimeout(z); if (z2) clearTimeout(z2);
         try { if (id !== null) navigator.geolocation.clearWatch(id); } catch (e) {}
         coz(r || (en ? en : { hata: 'alinamadi' }));
       }
@@ -503,7 +505,7 @@
         id = navigator.geolocation.watchPosition(function (p) {
           var a = p.coords.accuracy;
           if (!en || a < en.dogruluk) en = { lat: p.coords.latitude, lng: p.coords.longitude, dogruluk: a };
-          if (a <= hedef) bitir();
+          if (a <= hedef || (yeterli && a <= yeterli && Date.now() - bas >= (yeterliSn || 4) * 1000)) bitir();
         }, function (e) {
           if (e && e.code === 1) return bitir({ hata: 'izin' });
           if (en) return; // ara hatalar: beklemeye devam
@@ -511,14 +513,28 @@
       } catch (e) { bitir({ hata: 'alinamadi' }); }
     });
   }
+  // Hız (1.22): ±50 m'ye inince hemen; 4 sn sonra ±100 m de yeterli; en fazla 8 sn
   function konumAl() {
-    return konumIzle(9000, 35).then(function (r) {
+    return konumIzle(8000, 50, 100, 4).then(function (r) {
       if (r.hata === 'alinamadi') return konumDene(true, 8000, 0).then(function (r2) {
         if (r2.hata === 'alinamadi') return konumDene(false, 8000, 120000);
         return r2;
       });
       return r;
     });
+  }
+
+  // Sayfa açılırken konum arkada alınmaya başlar (daha önce konum izni verilmişse): butona basınca beklenmez
+  var onKonum = null, onKonumBas = 0;
+  function konumOnIsit() {
+    if (depo.al('mt_konum_ok') !== '1') return;
+    if (onKonum && Date.now() - onKonumBas < 20000) return;
+    onKonumBas = Date.now(); onKonum = konumAl();
+  }
+  function konumHazir() {
+    var p = (onKonum && Date.now() - onKonumBas < 30000) ? onKonum : konumAl();
+    onKonum = null;
+    return p;
   }
 
   // ---- Ekranları doldur
@@ -608,6 +624,7 @@
       });
       return;
     }
+    konumOnIsit();
     api({ islem: 'durum', token: token, ofis: ofisKod }).then(function (r) {
       if (r.ok) {
         if (!r.ofisGecerli) return hataGoster('QR kod tanınmadı', 'Bu QR kod sistemde tanımlı değil. Lütfen ofisteki güncel QR kodu okutun.');
@@ -649,7 +666,8 @@
     $('okut-btn').disabled = true;
     kutu('ana-hata', '');
     yukleniyor('Konum alınıyor…');
-    var konumSozu = konumsuzOnay ? Promise.resolve({ hata: 'izin' }) : konumAl();
+    var izSozu = Promise.all([cihazIzi(), cihazIzi2()]);   // cihaz izi konumla aynı anda hesaplanır
+    var konumSozu = konumsuzOnay ? Promise.resolve({ hata: 'izin' }) : konumHazir();
     konumSozu.then(function (k) {
       if (k.hata === 'izin' && !konumsuzOnay) {
         mesgul = false;
@@ -660,7 +678,7 @@
       var veri = { islem: 'okut', token: depo.al(DEPO_TOKEN), cihaz: cihazKimligi(), ofis: ofisKod };
       if (k.hata) veri.konumHata = k.hata;
       else { veri.lat = k.lat; veri.lng = k.lng; veri.dogruluk = k.dogruluk; depo.yaz('mt_konum_ok', '1'); }
-      return Promise.all([cihazIzi(), cihazIzi2()]).then(function (zz) { veri.iz = zz[0].iz; veri.izs = zz[0].izs; veri.iz2 = zz[1]; veri.tar = tarayiciAdi(); veri.ortam = ortam; return api(veri); });
+      return izSozu.then(function (zz) { veri.iz = zz[0].iz; veri.izs = zz[0].izs; veri.iz2 = zz[1]; veri.tar = tarayiciAdi(); veri.ortam = ortam; return api(veri); });
     }).then(function (r) {
       if (!r) return;
       mesgul = false;
