@@ -311,7 +311,9 @@
         return hataEkrani('Bir sorun oluştu', r.hata, true);
       }
       var ilk = !D.veri;
-      D.veri = r; D.zaman = new Date();
+      D.veri = r; D.zaman = new Date(); D.eski = false;
+      onbellekYaz(r);
+      if (!D.izin && !D.izinIstendi) { D.izinIstendi = true; setTimeout(function () { izinYukle(); }, 800); }
       if (r.rol !== 'yonetici') D.bolum = 'izinler';
       if (ilk) { kabukCiz(); if (D.donem === 'bu-hafta') donemAyarla('bu-hafta'); }
       if (!(sessiz && D.bolum === 'izinler')) bolumCiz();
@@ -326,9 +328,24 @@
     return api({ islem: 'izinPanel' }).then(function (r) { if (r.ok) D.izin = r; return r; });
   }
 
+  // Hız (1.22): son yüklenen "bu hafta" verisi cihazda tutulur; panel açılınca beklemeden gösterilir, arkada yenilenir
+  var ONB = 'mesai_yv';
+  function anahtarIzi() { return D.anahtar ? D.anahtar.slice(-10) : ''; }
+  function onbellekYaz(r) {
+    if (D.donem !== 'bu-hafta') return;
+    try { localStorage.setItem(ONB, JSON.stringify({ a: anahtarIzi(), z: Date.now(), g: tStr(new Date()), r: r })); } catch (e) {}
+  }
+  function onbellekOku() {
+    try {
+      var o = JSON.parse(localStorage.getItem(ONB) || 'null');
+      if (!o || o.a !== anahtarIzi() || !o.r || !o.r.ok) return null;
+      if (Date.now() - o.z > 12 * 3600000 || o.g !== tStr(new Date())) return null;   // yalnızca aynı günün verisi
+      return o.r;
+    } catch (e) { return null; }
+  }
   function cikis() {
-    try { localStorage.removeItem('mesai_yk'); localStorage.removeItem('izin_k'); } catch (e) {}
-    D.anahtar = ''; D.veri = null; D.izin = null;
+    try { localStorage.removeItem('mesai_yk'); localStorage.removeItem('izin_k'); localStorage.removeItem(ONB); } catch (e) {}
+    D.anahtar = ''; D.veri = null; D.izin = null; D.izinIstendi = false;
     history.replaceState(null, '', location.pathname);
   }
   function girisEkrani(not) {
@@ -610,10 +627,89 @@
       (p.telefon || p.kayitli !== undefined ? '<div class="kart-ic" style="font-size:13.5px;color:var(--ikincil);line-height:1.6;border-top:1px solid var(--cizgi-acik);margin-top:6px">' +
         '<b style="color:var(--murekkep)">Telefon:</b> ' + (p.kayitli ? esc(p.telefon || 'Kayıtlı') : 'Henüz kaydolmadı') +
         (p.sistem ? '<br><b style="color:var(--murekkep)">İzinli sistem:</b> ' + (p.sistem === 'ios' ? 'Yalnızca iPhone' : 'Yalnızca Android') : '') + '</div>' : '') +
+      duzeltBolumu(ad, p, satir) +
       '</div>';
     c.classList.add('acik'); c.setAttribute('aria-hidden', 'false'); $('perde').classList.add('acik');
-    $('kapat').focus();
+    if (!c.dataset.korunsun) $('kapat').focus();
+    delete c.dataset.korunsun;
     $('kapat').onclick = kisiKapat;
+    duzeltBagla(ad, p);
+  }
+
+  // ---------- Kayıt düzeltme (yalnızca yönetici) ----------
+  function kisiOfisi(p) { var k = (p.ofisKod || [])[0]; return D.veri.ofisler.filter(function (o) { return o.kod === k; })[0] || D.veri.ofisler[0] || { bas: 600, bit: 1140 }; }
+  function duzeltBolumu(ad, p, satir) {
+    var v = D.veri; if (v.rol !== 'yonetici') return '';
+    var sinir = gunEkle(v.bugun, -31);
+    var gunler = satir.filter(function (r) { return r.t >= sinir && r.t <= v.bugun && !(r.g != null && r.c != null); });
+    var liste = (v.duzeltmeler || []).filter(function (d) { return d.ad === ad; }).sort(function (a, b) { return a.t === b.t ? a.dk - b.dk : (a.t < b.t ? 1 : -1); });
+    var grup = {}, sira = [];
+    liste.forEach(function (d) { var k = d.z + '|' + d.t; if (!grup[k]) { grup[k] = []; sira.push(k); } grup[k].push(d); });
+    var h = '<div class="kart-ic duzelt" style="border-top:1px solid var(--cizgi-acik);margin-top:6px">' +
+      '<h3 style="font-family:var(--serif);font-weight:500;font-size:19px;margin:4px 0 2px;color:var(--yesil-koyu)">Eksik kaydı tamamla</h3>' +
+      '<p class="ipucu" style="margin:0 0 4px">Okutmayı unuttuğu gün için giriş ya da çıkış saati ekleyin. Kayıt raporda “elle düzeltildi” olarak görünür. Son 31 gün düzeltilebilir.</p>';
+    if (!gunler.length) h += '<p class="ipucu" style="color:var(--ikincil)">Seçili dönemde eksik kaydı olan gün yok. Başka bir günü düzeltmek için Raporlar’dan dönemi değiştirin.</p>';
+    else {
+      h += '<form class="form" id="dzForm" novalidate>' +
+        '<label for="dzGun">Gün</label><select id="dzGun">' + gunler.map(function (r) {
+          return '<option value="' + r.t + '" data-g="' + (r.g == null ? '' : r.g) + '">' + tarihKisa(r.t) + ' — ' + (r.g == null ? 'giriş yok' : 'çıkış yok (giriş ' + dkSaat(r.g) + ')') + '</option>';
+        }).join('') + '</select>' +
+        '<label>Eklenecek kayıt</label><div class="turler" role="radiogroup"><label><input type="radio" name="dzTur" value="giris"> Giriş</label><label><input type="radio" name="dzTur" value="cikis"> Çıkış</label></div>' +
+        '<label for="dzSaat">Saat</label><input id="dzSaat" type="time" step="60" required>' +
+        '<label for="dzNot">Açıklama</label><input id="dzNot" maxlength="160" placeholder="Örn. çıkış okutmayı unuttu" autocomplete="off">' +
+        '<button class="btn ana" type="submit" id="dzBtn" style="justify-content:center;margin-top:14px;min-height:44px">Kaydı ekle</button>' +
+        '<div id="dzMesaj" role="status"></div></form>';
+    }
+    if (sira.length) {
+      h += '<h3 style="font-size:14px;margin:18px 0 6px;color:var(--ikincil)">Yapılan düzeltmeler</h3><ul style="list-style:none;margin:0;padding:0">' + sira.map(function (k) {
+        var g = grup[k], d = g[0];
+        var ne = g.map(function (x) { return (x.tur === 'GİRİŞ' ? 'giriş ' : 'çıkış ') + dkSaat(x.dk); }).join(', ');
+        var not = String(d.not || '').replace(/^Yönetici düzeltmesi \(([^)]*)\): /, function (m, kim) { return kim + ' · '; });
+        return '<li style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--cizgi-acik);font-size:13.5px">' +
+          '<span><b>' + tarihKisa(d.t) + '</b> ' + esc(ne) + '<span class="kucuk" style="display:block;margin-top:2px">' + esc(not) + '</span></span>' +
+          '<button class="btn" type="button" data-geri="' + esc(d.z) + '" data-t="' + d.t + '" data-dk="' + d.dk + '" style="min-height:36px;padding:6px 10px;font-size:13px;white-space:nowrap">Geri al</button></li>';
+      }).join('') + '</ul>';
+    }
+    return h + '</div>';
+  }
+  function duzeltBagla(ad, p) {
+    var f = $('dzForm');
+    if (f) {
+      var turSec = function () {
+        var o = $('dzGun').selectedOptions[0], girisVar = o && o.getAttribute('data-g') !== '';
+        var tur = girisVar ? 'cikis' : 'giris';
+        f.querySelector('input[name=dzTur][value=' + tur + ']').checked = true;
+        var of = kisiOfisi(p); $('dzSaat').value = dkSaat(tur === 'cikis' ? of.bit : of.bas);
+      };
+      $('dzGun').onchange = turSec;
+      [].forEach.call(f.querySelectorAll('input[name=dzTur]'), function (r) { r.onchange = function () { var of = kisiOfisi(p); $('dzSaat').value = dkSaat(r.value === 'cikis' ? of.bit : of.bas); }; });
+      turSec();
+      f.onsubmit = function (e) {
+        e.preventDefault();
+        var tur = (f.querySelector('input[name=dzTur]:checked') || {}).value, saat = $('dzSaat').value, not = $('dzNot').value.trim();
+        var m = $('dzMesaj');
+        if (!saat) { m.innerHTML = '<div class="mesaj hata">Saati girin.</div>'; return; }
+        if (not.length < 3) { m.innerHTML = '<div class="mesaj hata">Kısa bir açıklama yazın (örn. çıkış okutmayı unuttu).</div>'; $('dzNot').focus(); return; }
+        var b = $('dzBtn'); b.disabled = true; b.textContent = 'Ekleniyor…'; m.innerHTML = '';
+        api({ islem: 'kayitDuzelt', ad: ad, tarih: $('dzGun').value, tur: tur, saat: saat, not: not }).then(function (r) {
+          if (!r.ok) { b.disabled = false; b.textContent = 'Kaydı ekle'; m.innerHTML = '<div class="mesaj hata">' + esc(r.hata) + '</div>'; return; }
+          bildir(r.mesaj); duzeltSonrasi(ad);
+        });
+      };
+    }
+    [].forEach.call(document.querySelectorAll('#cekmece [data-geri]'), function (b) {
+      b.onclick = function () {
+        if (!b.dataset.emin) { b.dataset.emin = '1'; b.textContent = 'Emin misiniz? Geri al'; b.style.borderColor = 'var(--kirmizi)'; b.style.color = 'var(--kirmizi)'; return; }
+        b.disabled = true; b.textContent = 'Geri alınıyor…';
+        api({ islem: 'duzeltmeSil', ad: ad, tarih: b.getAttribute('data-t'), z: b.getAttribute('data-geri'), dk: b.getAttribute('data-dk') }).then(function (r) {
+          if (!r.ok) { b.disabled = false; b.textContent = 'Geri al'; delete b.dataset.emin; return bildir(r.hata, true); }
+          bildir(r.mesaj); duzeltSonrasi(ad);
+        });
+      };
+    });
+  }
+  function duzeltSonrasi(ad) {
+    yukle(true, true).then(function () { if ($('cekmece').classList.contains('acik')) { $('cekmece').dataset.korunsun = '1'; kisiAc(ad, sonOdak); } });
   }
   function kisiKapat() {
     var c = $('cekmece'); c.classList.remove('acik'); c.setAttribute('aria-hidden', 'true'); $('perde').classList.remove('acik');
@@ -741,7 +837,15 @@
     if (!document.hidden && D.veri && D.zaman && Date.now() - D.zaman.getTime() > 60000 && !D.yukleniyor) yukle();
   });
 
-  yukle();
+  (function () {
+    var eski = D.anahtar ? onbellekOku() : null;
+    if (eski) {
+      D.veri = eski; D.eski = true; D.zaman = new Date(0);
+      if (eski.rol !== 'yonetici') D.bolum = 'izinler';
+      kabukCiz(); donemAyarla('bu-hafta'); bolumCiz();
+      yukle(false, true);
+    } else yukle();
+  })();
 })();
 </script>
 </body>
