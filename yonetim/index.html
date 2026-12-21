@@ -487,7 +487,7 @@
     var akisHtml = akis.length ? '<ul class="akis">' + akis.map(function (o) {
       var g = /GİRİŞ/.test(o.tur), tekrar = /TEKRAR/.test(o.tur);
       return '<li><time class="sayi">' + dkSaat(o.dk) + '</time><div><b>' + esc(o.ad) + '</b><span class="yon ' + (g ? 'g' : 'c') + '">' + (tekrar ? 'Tekrar' : (g ? 'Giriş' : 'Çıkış')) + '</span>' +
-        '<div class="ne">' + esc(o.ofis.replace(/ Ofisi?$/, '')) + (o.mesafe ? ' · ' + esc(o.mesafe) + ' m' : '') + (o.ag ? ' · ' + esc(o.ag) : '') + '</div></div></li>';
+        '<div class="ne">' + esc(o.ofis.replace(/ Ofisi?$/, '')) + (o.mesafe ? ' · ' + esc(o.mesafe) + ' m' : '') + (o.ag ? ' · ' + esc(o.ag) : '') + (o.ip ? ' · IP ' + esc(o.ip) : '') + '</div></div></li>';
     }).join('') + '</ul>' : '<div class="bos">Bugün henüz okutma yok.</div>';
 
     $('icerik').innerHTML = baslik('Bugün', tarihUzun(v.bugun) + ' · son güncelleme ' + v.saat + (saatAcik ? '<br>Mesai: ' + saatAcik : ''), yenileBtn()) +
@@ -806,7 +806,7 @@
       }).join('') + '</div>' +
       '<section class="kart">' + (liste.length ? '<div class="tablo-sar"><table><thead><tr><th>Zaman</th><th>Çalışan</th><th>Olay</th><th class="gizle-mobil">Ayrıntı</th></tr></thead><tbody>' + liste.map(function (o) {
         return '<tr><td class="sayi" style="white-space:nowrap">' + esc(tarihKisa(o.z.substring(0, 10))) + '<span class="kucuk">' + esc(o.z.substring(11, 16)) + '</span></td><td class="kisi">' + esc(o.ad) + '</td>' +
-          '<td><span class="olay-tip ' + o.tip + '">' + esc(o.olay) + '</span>' + (o.uyari ? '<span class="kucuk">' + esc(o.uyari) + '</span>' : '') + '</td><td class="gizle-mobil" style="font-size:13px;color:var(--soluk)">' + esc(o.bilgi) + '</td></tr>';
+          '<td><span class="olay-tip ' + o.tip + '">' + esc(o.olay) + '</span>' + (o.uyari ? '<span class="kucuk">' + esc(o.uyari) + '</span>' : '') + '</td><td class="gizle-mobil" style="font-size:13px;color:var(--soluk)">' + esc(o.bilgi) + (o.ip ? '<span class="kucuk">IP ' + esc(o.ip) + '</span>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="bos">Kayıt yok.</div>') + '</section>';
     yenileBagla(); ofisBagla(guvenlikCiz);
     Array.prototype.forEach.call(document.querySelectorAll('[data-olay]'), function (el) { el.addEventListener('click', function () { D.olayFiltre = el.getAttribute('data-olay'); guvenlikCiz(); }); });
