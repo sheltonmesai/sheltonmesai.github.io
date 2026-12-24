@@ -139,6 +139,16 @@
     <button id="izinlerim-btn" class="ikincil">İzinlerim · İzin talebi</button>
   </section>
 
+  <!-- Erken çıkış sorusu (1.27) -->
+  <section id="e-erken" class="ekran kart merkez">
+    <div class="sonuc-ikon bilgi">!</div>
+    <h2>Erken çıkıyorsunuz</h2>
+    <p id="erken-metin"></p>
+    <div class="uyari-kutu">Çıkışınız henüz kaydedilmedi. Şimdi çıkıyorsanız onaylayın; erken çıkış yöneticinizin raporunda görünür.</div>
+    <button id="erken-onay" class="birincil">Yine de çıkış yap</button>
+    <button id="erken-vazgec" class="ikincil">Vazgeç, çalışmaya devam ediyorum</button>
+  </section>
+
   <!-- İzinlerim (1.24) -->
   <section id="e-izinlerim" class="ekran kart">
     <h2>İzinlerim</h2>
@@ -814,7 +824,9 @@
     });
   }
 
-  function okut(konumsuzOnay) {
+  var erkenKonumsuz = false;
+  function sureYaz(dk) { var s = Math.floor(dk / 60), d = dk % 60; return [s ? s + ' saat' : '', d ? d + ' dakika' : ''].filter(Boolean).join(' '); }
+  function okut(konumsuzOnay, erkenOnay) {
     if (mesgul) return;
     mesgul = true;
     $('okut-btn').disabled = true;
@@ -822,6 +834,7 @@
     yukleniyor('Konum alınıyor…');
     var izSozu = Promise.all([cihazIzi(), cihazIzi2()]);   // cihaz izi konumla aynı anda hesaplanır
     var konumSozu = konumsuzOnay ? Promise.resolve({ hata: 'izin' }) : konumHazir();
+    var konumZaman = 0, sonKonum = null;
     konumSozu.then(function (k) {
       if (k.hata === 'izin' && !konumsuzOnay) {
         mesgul = false;
@@ -829,7 +842,9 @@
         return null;
       }
       yukleniyor('Kaydediliyor…');
-      var veri = { islem: 'okut', token: depo.al(DEPO_TOKEN), cihaz: cihazKimligi(), ofis: ofisKod };
+      var veri = { islem: 'okut', token: depo.al(DEPO_TOKEN), cihaz: cihazKimligi(), ofis: ofisKod, erkenSor: 1 };
+      if (erkenOnay) veri.erkenOnay = 1;
+      konumZaman = Date.now(); sonKonum = k;
       if (k.hata) veri.konumHata = k.hata;
       else { veri.lat = k.lat; veri.lng = k.lng; veri.dogruluk = k.dogruluk; depo.yaz('mt_konum_ok', '1'); }
       return izSozu.then(function (zz) { veri.iz = zz[0].iz; veri.izs = zz[0].izs; veri.iz2 = zz[1]; veri.tar = tarayiciAdi(); veri.ortam = ortam; return api(veri); });
@@ -837,6 +852,13 @@
       if (!r) return;
       mesgul = false;
       if (r.ok) { try { sessionStorage.removeItem('mt_izin_tekrar'); } catch (e) {} sonDurum = { ad: r.ad, ofisAdi: r.ofisAdi, giris: r.giris, cikis: r.cikis, sonraki: r.sonraki }; sonucGoster(r); }
+      else if (r.kod === 'ERKEN_CIKIS') {
+        // Onay 30 sn içinde gelirse aynı konum kullanılır; sonrasında konum yeniden alınır (ekranı açık bırakıp başka yerden onaylanamaz)
+        if (!konumsuzOnay && sonKonum && !sonKonum.hata) { onKonum = Promise.resolve(sonKonum); onKonumBas = konumZaman; }
+        erkenKonumsuz = !!konumsuzOnay;
+        $('erken-metin').textContent = 'Mesai bitişiniz ' + r.bitis + '. Şu an saat ' + r.saat + ', ' + sureYaz(r.dk) + ' erken çıkıyorsunuz.';
+        goster('e-erken');
+      }
       else if (r.kod === 'TOKEN') { depo.sil(DEPO_TOKEN); basla(); }
       else if (r.kod === 'ISTEMCI') hataGoster('Lütfen telefonunuzu kullanın', r.hata);
       else if (r.kod === 'ORTAM') hataGoster('Bu tarayıcı kullanılamaz', r.hata, basla);
@@ -899,6 +921,8 @@
   $('kayit-btn').addEventListener('click', kayitOl);
   $('kayit-kod').addEventListener('keydown', function (e) { if (e.key === 'Enter') kayitOl(); });
   $('okut-btn').addEventListener('click', function () { okut(false); });
+  $('erken-onay').addEventListener('click', function () { okut(erkenKonumsuz, true); });
+  $('erken-vazgec').addEventListener('click', function () { onKonum = null; if (sonDurum) anaGoster(sonDurum); else basla(); });
   // Safari, aynı sayfada önceki "konum yok" cevabını hatırlar; izni yeniden sorması için sayfa yenilenir
   $('izin-tekrar').addEventListener('click', function () {
     try { sessionStorage.setItem('mt_izin_tekrar', '1'); } catch (e) {}
