@@ -54,6 +54,20 @@
   input { width:100%; font-size:28px; letter-spacing:8px; text-align:center; padding:15px 14px; border:1px solid var(--cizgi); border-radius:4px; margin-top:12px; background:#fff; color:var(--murekkep); font-family:var(--serif); font-variant-numeric:tabular-nums lining-nums; }
   input.metin { letter-spacing:2px; font-size:20px; }
   input::placeholder { color:#b9b4a6; }
+  /* İzinlerim (1.24) */
+  .alan { width:100%; font-size:17px; letter-spacing:0; text-align:left; padding:12px 12px; border:1px solid var(--cizgi); border-radius:4px; margin-top:6px; background:#fff; color:var(--murekkep); font-family:var(--sans); min-height:48px; -webkit-appearance:none; appearance:none; }
+  select.alan { background-image:linear-gradient(45deg,transparent 50%,var(--murekkep-yumusak) 50%),linear-gradient(135deg,var(--murekkep-yumusak) 50%,transparent 50%); background-position:calc(100% - 20px) 21px,calc(100% - 15px) 21px; background-size:5px 5px; background-repeat:no-repeat; padding-right:36px; }
+  .alan:focus { outline:none; border-color:var(--yesil); box-shadow:0 0 0 3px var(--yesil-acik); }
+  label.etk { display:block; font-size:14px; font-weight:600; color:var(--murekkep); margin-top:14px; }
+  .iki-alan { display:flex; gap:10px; } .iki-alan > div { flex:1; min-width:0; }
+  .talepler { list-style:none; margin:10px 0 0; padding:0; }
+  .talepler li { border-top:1px solid var(--cizgi); padding:12px 0; font-size:15px; line-height:1.45; }
+  .talepler .ust { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .durum { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:20px; white-space:nowrap; }
+  .d-BEKLİYOR { background:var(--hardal-zemin); color:var(--hardal); } .d-ONAYLANDI { background:var(--yesil-acik); color:var(--yesil-koyu); }
+  .d-REDDEDİLDİ { background:var(--kirmizi-zemin); color:var(--kirmizi); } .d-İPTAL { background:#eee; color:#666; }
+  .kucuk-btn { background:none; border:none; color:var(--kirmizi); font-size:14px; text-decoration:underline; padding:6px 0 0; cursor:pointer; width:auto; }
+  h3.bolum { font-family:var(--serif); font-weight:500; font-size:20px; color:var(--yesil-koyu); margin:24px 0 2px; }
   input:focus { outline:none; border-color:var(--yesil); box-shadow:0 0 0 3px var(--yesil-acik); }
   .hata-kutu { background:var(--kirmizi-zemin); color:var(--kirmizi); border-left:3px solid var(--kirmizi); border-radius:2px; padding:11px 13px; margin-top:14px; font-size:15px; line-height:1.45; display:none; }
   .uyari-kutu { background:var(--hardal-zemin); color:var(--hardal); border-left:3px solid var(--hardal); border-radius:2px; padding:11px 13px; margin-top:14px; font-size:15px; line-height:1.45; text-align:left; }
@@ -122,6 +136,33 @@
     <div id="ana-hata" class="hata-kutu"></div>
     <div id="ana-izin-ipucu" class="bilgi-kutu" style="display:none">İlk basışta telefon <b>konum izni</b> isteyecek. Lütfen <b>“İzin Ver”</b> deyin; konum sadece o an bir kez alınır.</div>
     <p class="alt merkez" id="ana-not">Butona bastığınızda saatiniz kaydedilir.</p>
+    <button id="izinlerim-btn" class="ikincil">İzinlerim · İzin talebi</button>
+  </section>
+
+  <!-- İzinlerim (1.24) -->
+  <section id="e-izinlerim" class="ekran kart">
+    <h2>İzinlerim</h2>
+    <div class="bugun">
+      <div><span>Kalan yıllık izin</span><b id="iz-kalan">—</b></div>
+      <div><span>Onay bekleyen</span><b id="iz-bekleyen">—</b></div>
+    </div>
+    <p class="alt" id="iz-bilgi" style="margin-top:-8px"></p>
+    <h3 class="bolum">Yeni izin talebi</h3>
+    <label class="etk" for="iz-tur">İzin türü</label>
+    <select id="iz-tur" class="alan"></select>
+    <div class="iki-alan">
+      <div><label class="etk" for="iz-bas">Başlangıç</label><input id="iz-bas" type="date" class="alan"></div>
+      <div><label class="etk" for="iz-bit">Bitiş</label><input id="iz-bit" type="date" class="alan"></div>
+    </div>
+    <label class="etk" for="iz-aciklama">Açıklama <span id="iz-acik-not" style="font-weight:400;color:var(--murekkep-yumusak)">(isteğe bağlı)</span></label>
+    <input id="iz-aciklama" class="alan" maxlength="300" autocomplete="off" placeholder="Örn. aile ziyareti">
+    <div id="iz-hata" class="hata-kutu"></div>
+    <div id="iz-tamam" class="bilgi-kutu" style="display:none"></div>
+    <button id="iz-gonder" class="birincil">Talebi gönder</button>
+    <p class="alt">Haftalık izin ve tatil günleri yıllık izinden düşülmez. Talebiniz yöneticinize gider; onaylanınca burada görünür.</p>
+    <h3 class="bolum">Taleplerim</h3>
+    <ul id="iz-liste" class="talepler"></ul>
+    <button id="iz-geri" class="ikincil">Geri dön</button>
   </section>
 
   <!-- Konum izni reddedildi -->
@@ -557,6 +598,87 @@
     goster('e-ana');
   }
 
+  // ---- İzinlerim (1.24)
+  var izVeri = null;
+  function trTarih(t) { if (!t) return ''; var p = t.split('-'); var ay = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara']; return (+p[2]) + ' ' + ay[+p[1] - 1] + ' ' + p[0]; }
+  function gunYaz(n) { return (Math.round(n * 10) / 10).toString().replace('.', ',') + ' gün'; }
+  function izinlerimAc() {
+    var token = depo.al(DEPO_TOKEN);
+    if (!token) return basla();
+    yukleniyor('İzin bilgileriniz yükleniyor…');
+    api({ islem: 'izinBilgim', token: token }).then(function (r) {
+      if (!r || !r.ok) return hataGoster('İzin bilgileri alınamadı', (r && r.hata) || 'Bağlantıyı kontrol edip tekrar deneyin.', izinlerimAc);
+      izVeri = r; izinlerimCiz(); goster('e-izinlerim');
+    });
+  }
+  function izinlerimCiz() {
+    var r = izVeri, b = r.bakiye || {};
+    $('iz-kalan').textContent = b.tanimli ? gunYaz(b.kalan) : '—';
+    $('iz-bekleyen').textContent = b.bekleyen ? gunYaz(b.bekleyen) : '0';
+    var bilgi = [];
+    if (!b.tanimli) bilgi.push('Yıllık izin bakiyeniz henüz tanımlanmadı; yöneticiniz işe giriş tarihinizi girince görünecek.');
+    else {
+      if (b.planlanan) bilgi.push('Onaylı, henüz kullanılmamış: ' + gunYaz(b.planlanan) + ' (kalandan düşüldü).');
+      if (b.sonraki) bilgi.push('Sonraki hak: ' + trTarih(b.sonraki.tarih) + ' · ' + b.sonraki.gun + ' gün.');
+    }
+    $('iz-bilgi').textContent = bilgi.join(' ');
+    var sel = $('iz-tur');
+    if (!sel.options.length) r.turler.forEach(function (t) { var o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o); });
+    $('iz-bas').min = r.bugun; $('iz-bit').min = r.bugun;
+    turDegisti();
+    var ul = $('iz-liste'); ul.innerHTML = '';
+    if (!r.talepler.length) { var li0 = document.createElement('li'); li0.textContent = 'Henüz talebiniz yok.'; li0.style.color = 'var(--murekkep-yumusak)'; ul.appendChild(li0); }
+    r.talepler.forEach(function (t) {
+      var li = document.createElement('li');
+      var ust = document.createElement('div'); ust.className = 'ust';
+      var sol = document.createElement('b'); sol.textContent = t.tur;
+      var d = document.createElement('span'); d.className = 'durum d-' + t.durum; d.textContent = { 'BEKLİYOR': 'Onay bekliyor', 'ONAYLANDI': 'Onaylandı', 'REDDEDİLDİ': 'Reddedildi', 'İPTAL': 'İptal' }[t.durum] || t.durum;
+      ust.appendChild(sol); ust.appendChild(d); li.appendChild(ust);
+      var alt = document.createElement('div'); alt.style.color = 'var(--murekkep-yumusak)'; alt.style.fontSize = '14px';
+      alt.textContent = trTarih(t.bas) + (t.bit !== t.bas ? ' – ' + trTarih(t.bit) : '') + ' · ' + gunYaz(t.gun) + (t.aciklama ? ' · ' + t.aciklama : '');
+      li.appendChild(alt);
+      if (t.kararNot && t.durum !== 'BEKLİYOR') { var n = document.createElement('div'); n.style.fontSize = '14px'; n.textContent = 'Not: ' + t.kararNot; li.appendChild(n); }
+      if (t.durum === 'BEKLİYOR') {
+        var bt = document.createElement('button'); bt.className = 'kucuk-btn'; bt.textContent = 'Talebi geri çek';
+        bt.onclick = function () {
+          if (bt.dataset.emin !== '1') { bt.dataset.emin = '1'; bt.textContent = 'Emin misiniz? Geri çek'; return; }
+          bt.disabled = true; bt.textContent = 'Geri çekiliyor…';
+          api({ islem: 'izinTalepIptal', token: depo.al(DEPO_TOKEN), no: t.no }).then(function (x) {
+            if (!x || !x.ok) { bt.disabled = false; bt.textContent = 'Talebi geri çek'; bt.dataset.emin = ''; kutu('iz-hata', (x && x.hata) || 'İşlem yapılamadı.'); return; }
+            izinlerimAc();
+          });
+        };
+        li.appendChild(bt);
+      }
+      ul.appendChild(li);
+    });
+  }
+  function turDegisti() {
+    var rapor = /^Rapor/.test($('iz-tur').value), yillik = /^Yıllık/.test($('iz-tur').value);
+    var enErken = rapor ? gunEkleYerel(izVeri.bugun, -30) : izVeri.bugun;
+    $('iz-bas').min = enErken; $('iz-bit').min = enErken;
+    $('iz-acik-not').textContent = yillik ? '(isteğe bağlı)' : '(zorunlu)';
+    $('iz-aciklama').placeholder = rapor ? 'Örn. grip, rapor getireceğim' : (yillik ? 'Örn. aile ziyareti' : 'Örn. resmi işlem');
+  }
+  function gunEkleYerel(t, n) { var p = t.split('-'); var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)); return d.toISOString().slice(0, 10); }
+  function izinGonder() {
+    kutu('iz-hata', ''); $('iz-tamam').style.display = 'none';
+    var bas = $('iz-bas').value, bit = $('iz-bit').value || bas, tur = $('iz-tur').value, ac = $('iz-aciklama').value.trim();
+    if (!bas) return kutu('iz-hata', 'Başlangıç tarihini seçin.');
+    if (bit < bas) return kutu('iz-hata', 'Bitiş tarihi başlangıçtan önce olamaz.');
+    if (!/^Yıllık/.test(tur) && ac.length < 3) return kutu('iz-hata', 'Bu izin türü için kısa bir açıklama yazın.');
+    var btn = $('iz-gonder'); btn.disabled = true; btn.textContent = 'Gönderiliyor…';
+    api({ islem: 'izinTalep', token: depo.al(DEPO_TOKEN), tur: tur, bas: bas, bit: bit, aciklama: ac }).then(function (r) {
+      btn.disabled = false; btn.textContent = 'Talebi gönder';
+      if (!r || !r.ok) return kutu('iz-hata', (r && r.hata) || 'Talep gönderilemedi. Tekrar deneyin.');
+      $('iz-bas').value = ''; $('iz-bit').value = ''; $('iz-aciklama').value = '';
+      api({ islem: 'izinBilgim', token: depo.al(DEPO_TOKEN) }).then(function (x) {
+        if (x && x.ok) { izVeri = x; izinlerimCiz(); }
+        var k = $('iz-tamam'); k.textContent = r.mesaj; k.style.display = 'block';
+      });
+    });
+  }
+
   function sonucGoster(r) {
     var ikon = $('sonuc-ikon');
     if (r.tur === 'TEKRAR') {
@@ -752,6 +874,11 @@
   });
   $('izin-konumsuz').addEventListener('click', function () { okut(true); });
   $('sonuc-tamam').addEventListener('click', function () { if (sonDurum) anaGoster(sonDurum); else basla(); });
+  $('izinlerim-btn').addEventListener('click', izinlerimAc);
+  $('iz-geri').addEventListener('click', function () { if (sonDurum) anaGoster(sonDurum); else basla(); });
+  $('iz-gonder').addEventListener('click', izinGonder);
+  $('iz-tur').addEventListener('change', turDegisti);
+  $('iz-bas').addEventListener('change', function () { if (!$('iz-bit').value || $('iz-bit').value < $('iz-bas').value) $('iz-bit').value = $('iz-bas').value; });
   $('hata-tekrar').addEventListener('click', function () { if (tekrarIslem) tekrarIslem(); });
   $('kurulum-btn').addEventListener('click', kurulumKaydet);
 
