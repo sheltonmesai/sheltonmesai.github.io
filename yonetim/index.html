@@ -217,6 +217,22 @@
   .ik-bolum h3 { font-family:var(--serif); font-weight:500; font-size:18px; color:var(--yesil-koyu); margin:12px 22px 8px; }
   .ik-form { padding:0 22px; display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
   .ik-form .tam { grid-column:1 / -1; }
+  .takvim-sar { overflow:auto; max-height:70vh; }
+  table.takvim { border-collapse:separate; border-spacing:0; font-size:12.5px; width:auto; min-width:100%; }
+  table.takvim th, table.takvim td { padding:0; border-bottom:1px solid var(--cizgi-acik); text-align:center; min-width:28px; height:34px; }
+  table.takvim th { top:0; z-index:2; font-weight:500; line-height:1.25; }
+  table.takvim th:first-child, table.takvim td:first-child { position:sticky; left:0; z-index:1; background:var(--beyaz); text-align:left; padding:0 12px; min-width:130px; border-right:1px solid var(--cizgi); }
+  table.takvim th:first-child { z-index:3; background:#fbf9f4; }
+  table.takvim td:first-child .kucuk { margin:0; font-size:11.5px; }
+  table.takvim .hs { background:#f6f2e9; } table.takvim .tt { background:#f3e3e0; } table.takvim .bg { box-shadow:inset 2px 0 0 var(--yesil); }
+  .tk { display:block; height:20px; margin:0 1px; border-radius:3px; line-height:20px; color:#fff; font-size:11px; font-weight:600; }
+  .tk.y { background:#005746; } .tk.m { background:#8a5a00; } .tk.r { background:#a3281f; } .tk.s { background:#2f5f8a; } .tk.h { background:#7a6a9a; }
+  .tk.bek { background:#fff; color:var(--murekkep); border:1.5px dashed var(--hardal); line-height:17px; }
+  .lejant { display:flex; flex-wrap:wrap; gap:6px 16px; padding:12px 18px; font-size:13px; color:var(--ikincil); align-items:center; }
+  .lejant .tk { display:inline-block; width:22px; text-align:center; margin-right:6px; }
+  .ay-gec { display:flex; align-items:center; gap:6px; } .ay-gec b { min-width:120px; text-align:center; }
+  .kutucuk { display:flex; flex-wrap:wrap; gap:6px 16px; padding:6px 0; } .kutucuk label { display:inline-flex; gap:7px; align-items:center; margin:0; font-weight:400; font-size:14.5px; min-height:32px; } .kutucuk input { width:auto; min-height:0; accent-color:var(--yesil); }
+  .kopya { display:flex; gap:8px; } .kopya input { flex:1; min-width:0; font-size:13.5px; padding:9px 11px; border:1px solid var(--cizgi); border-radius:6px; background:#fff; }
   #yazdir { display:none; }
   @media (max-width: 860px) {
     .talep .karar { grid-template-columns:1fr 1fr; } .talep .karar input[data-not], .talep .karar .gun-etk { grid-column:1 / -1; } .talep .karar input[data-not] { order:-1; }
@@ -659,8 +675,10 @@
     var satir = v.satirlar.filter(function (r) { return r.ad === ad && r.t >= aralikBas && r.t <= v.bit; }).sort(function (a, b) { return a.t < b.t ? 1 : -1; });
     if (!satir.length) satir = v.satirlar.filter(function (r) { return r.ad === ad && r.t === v.bugun; });
     var x = ozetHesapla(satir)[0] || {};
-    var c = $('cekmece');
-    c.innerHTML = '<div class="bas"><div><h2 id="cekmeceBaslik">' + esc(ad) + '</h2><p>' + esc(p.ofis) + ' · ' + aralik(satir.length ? satir[satir.length - 1].t : v.bugun, satir.length ? satir[0].t : v.bugun) + '</p></div>' +
+    var c = $('cekmece'), izinTip = p.tip === 'izin';
+    c.innerHTML = izinTip ? '<div class="bas"><div><h2 id="cekmeceBaslik">' + esc(ad) + '</h2><p>' + esc([ekipAdi(ad), 'Yalnızca izin'].filter(Boolean).join(' · ')) + '</p></div>' +
+      '<button class="kapat" type="button" id="kapat" aria-label="Kapat">' + IKON.kapat + '</button></div><div class="govde">' + personelBolumu(ad) + ayarBolumu(p) + '</div>' :
+      '<div class="bas"><div><h2 id="cekmeceBaslik">' + esc(ad) + '</h2><p>' + esc(p.ofis) + ' · ' + aralik(satir.length ? satir[satir.length - 1].t : v.bugun, satir.length ? satir[0].t : v.bugun) + '</p></div>' +
       '<button class="kapat" type="button" id="kapat" aria-label="Kapat">' + IKON.kapat + '</button></div><div class="govde">' +
       '<div class="ozet-kutular"><div><span>Geldiği gün</span><b class="sayi">' + (x.gun || 0) + '</b></div><div><span>Toplam çalışma</span><b class="sayi">' + sure(x.sure) + '</b></div>' +
       '<div><span>Ort. giriş</span><b class="sayi">' + dkSaat(x.ortGiris) + '</b></div><div><span>Geç kalma</span><b class="sayi">' + (x.gec || 0) + ' gün</b></div>' +
@@ -671,13 +689,13 @@
       (p.telefon || p.kayitli !== undefined ? '<div class="kart-ic" style="font-size:13.5px;color:var(--ikincil);line-height:1.6;border-top:1px solid var(--cizgi-acik);margin-top:6px">' +
         '<b style="color:var(--murekkep)">Telefon:</b> ' + (p.kayitli ? esc(p.telefon || 'Kayıtlı') : 'Henüz kaydolmadı') +
         (p.sistem ? '<br><b style="color:var(--murekkep)">İzinli sistem:</b> ' + (p.sistem === 'ios' ? 'Yalnızca iPhone' : 'Yalnızca Android') : '') + '</div>' : '') +
-      personelBolumu(ad) + duzeltBolumu(ad, p, satir) +
+      personelBolumu(ad) + duzeltBolumu(ad, p, satir) + ayarBolumu(p) +
       '</div>';
     c.classList.add('acik'); c.setAttribute('aria-hidden', 'false'); $('perde').classList.add('acik');
     if (!c.dataset.korunsun) $('kapat').focus();
     delete c.dataset.korunsun;
     $('kapat').onclick = kisiKapat;
-    duzeltBagla(ad, p); personelBagla(ad);
+    if (!izinTip) duzeltBagla(ad, p); personelBagla(ad); ayarBagla(p);
   }
 
   // ---------- Kayıt düzeltme (yalnızca yönetici) ----------
@@ -868,15 +886,63 @@
     var kal = pr.bakiye.kalan, asim = t.gun > kal;
     return '<div class="bakiye-not' + (asim ? ' asim' : '') + '">Kalan yıllık izin ' + gunYaz(kal) + (asim ? ' · talep bakiyeyi ' + gunYaz(t.gun - kal) + ' aşıyor' : ' · onaylanırsa ' + gunYaz(kal - t.gun) + ' kalır') + '</div>';
   }
+  function talepSekme() {
+    return '<div class="segment" role="group" aria-label="Görünüm" style="margin-bottom:14px"><button type="button" data-ts="liste" aria-pressed="' + (D.talepGor !== 'takvim') + '">Talepler</button><button type="button" data-ts="takvim" aria-pressed="' + (D.talepGor === 'takvim') + '">Takvim</button></div>';
+  }
+  function talepSekmeBagla() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ts]'), function (b) { b.onclick = function () { D.talepGor = b.getAttribute('data-ts'); taleplerCiz(); }; });
+  }
+  function turKisa(t) { return /^Yıllık/.test(t) ? ['y', 'Y'] : /^Rapor/.test(t) ? ['r', 'R'] : /^Saha/.test(t) ? ['s', 'S'] : /^Haftal/.test(t) ? ['h', 'H'] : ['m', 'M']; }
+  function takvimCiz() {
+    var v = D.veri, ay = D.takvimAy || v.bugun.substring(0, 7), bas = ay + '-01', son = tStr(new Date(+ay.substring(0, 4), +ay.substring(5), 0));
+    var gunler = []; for (var d = bas; d <= son; d = gunEkle(d, 1)) gunler.push(d);
+    var kisi = {};
+    function koy(ad, b, e, tur, bek) {
+      if (b > son || e < bas || !kisiOfiste(ad)) return;
+      if (/^Haftal/.test(tur) && !D.takvimHafta) return;
+      kisi[ad] = kisi[ad] || {};
+      for (var t = b < bas ? bas : b; t <= e && t <= son; t = gunEkle(t, 1)) if (!kisi[ad][t] || !/^Haftal/.test(tur)) kisi[ad][t] = { tur: tur, bek: bek };
+    }
+    (v.talepler || []).forEach(function (t) { if (t.durum === 'BEKLİYOR') koy(t.ad, t.bas, t.bit, t.tur, true); });
+    (v.takvim || []).forEach(function (z) { koy(z.ad, z.bas, z.bit, z.tur, false); });
+    var adlar = Object.keys(kisi).sort(function (a, b) { return trSirala(ekipAdi(a), ekipAdi(b)) || trSirala(a, b); });
+    var enAz = gunEkle(v.bugun.substring(0, 8) + '01', -1).substring(0, 7), p = ay.split('-');
+    function sinif(t) { var h = tarihObj(t).getDay(); return ((v.tatiller || {})[t] ? 'tt' : (h === 0 || h === 6) ? 'hs' : '') + (t === v.bugun ? ' bg' : ''); }
+    $('icerik').innerHTML = baslik('İzin talepleri', 'Aylık izin takvimi', yenileBtn()) + talepSekme() + ofisSecici() +
+      '<section class="kart"><div class="kart-bas"><div class="ay-gec"><button class="btn" type="button" id="ayGeri" aria-label="Önceki ay"' + (ay <= enAz ? ' disabled' : '') + '>‹</button><b>' + AYLAR[+p[1] - 1] + ' ' + p[0] + '</b><button class="btn" type="button" id="ayIleri" aria-label="Sonraki ay">›</button></div>' +
+      '<label style="font-size:13.5px;display:flex;gap:7px;align-items:center"><input type="checkbox" id="tkHafta"' + (D.takvimHafta ? ' checked' : '') + '> Haftalık izinleri de göster</label></div>' +
+      (adlar.length ? '<div class="takvim-sar"><table class="takvim"><thead><tr><th>Çalışan</th>' + gunler.map(function (t) { return '<th class="' + sinif(t) + '"' + ((v.tatiller || {})[t] ? ' title="' + esc(v.tatiller[t].ad) + '"' : '') + '>' + tarihObj(t).getDate() + '<br>' + GUN_K[tarihObj(t).getDay()] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        adlar.map(function (ad) { return '<tr><td><span class="kisi">' + esc(ad) + '</span><span class="kucuk">' + esc(ekipAdi(ad)) + '</span></td>' + gunler.map(function (t) {
+          var x = kisi[ad][t]; if (!x) return '<td class="' + sinif(t) + '"></td>';
+          var k = turKisa(x.tur), a = esc(ad + ', ' + tarihKisa(t) + ': ' + x.tur + (x.bek ? ' (onay bekliyor)' : ''));
+          return '<td class="' + sinif(t) + '"><span class="tk ' + k[0] + (x.bek ? ' bek' : '') + '" title="' + a + '" aria-label="' + a + '">' + k[1] + '</span></td>';
+        }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<div class="bos">Bu ay için izin yok.</div>') +
+      '<div class="lejant"><span><i class="tk y" style="font-style:normal">Y</i>Yıllık izin</span><span><i class="tk m" style="font-style:normal">M</i>Mazeret</span><span><i class="tk r" style="font-style:normal">R</i>Rapor</span><span><i class="tk s" style="font-style:normal">S</i>Sahada</span>' + (D.takvimHafta ? '<span><i class="tk h" style="font-style:normal">H</i>Haftalık izin</span>' : '') + '<span><i class="tk bek" style="font-style:normal">Y</i>Onay bekliyor</span></div></section>';
+    yenileBagla(); ofisBagla(taleplerCiz); talepSekmeBagla();
+    var sar = document.querySelector('.takvim-sar'), bg = sar && sar.querySelector('th.bg'); if (bg) sar.scrollLeft = Math.max(0, bg.offsetLeft - 170);
+    function git(n) { var x = new Date(+p[0], +p[1] - 1 + n, 1); D.takvimAy = tStr(x).substring(0, 7); takvimCiz(); }
+    $('ayGeri').onclick = function () { git(-1); }; $('ayIleri').onclick = function () { git(1); };
+    $('tkHafta').onchange = function () { D.takvimHafta = this.checked; takvimCiz(); };
+  }
+  function ekipAdi(ad) { var pr = personelBul(ad); if (pr && pr.departman) return pr.departman; var k = D.veri.kisiler.filter(function (x) { return x.ad === ad; })[0]; return k ? k.ofis : ''; }
+  /** Aynı departmandan (yoksa aynı ofisten) aynı günlerde izinli ya da izin isteyen diğer kişiler */
+  function cakisanlar(t) {
+    var v = D.veri, ekip = ekipAdi(t.ad); if (!ekip) return '';
+    var l = [], ekle = function (ad, b, e, bek) { if (ad !== t.ad && b <= t.bit && e >= t.bas && ekipAdi(ad) === ekip) l.push(esc(ad) + ' (' + aralik(b, e) + (bek ? ', onay bekliyor' : '') + ')'); };
+    (v.takvim || []).forEach(function (z) { if (!/^(Haftal|Saha)/.test(z.tur)) ekle(z.ad, z.bas, z.bit); });
+    (v.talepler || []).forEach(function (z) { if (z.durum === 'BEKLİYOR') ekle(z.ad, z.bas, z.bit, true); });
+    return l.length ? '<div class="bakiye-not asim">Aynı günlerde ' + esc(ekip) + ' ekibinden izinli: ' + l.join(', ') + '</div>' : '';
+  }
   function taleplerCiz() {
+    if (D.talepGor === 'takvim') return takvimCiz();
     var v = D.veri, tum = (v.talepler || []).filter(function (t) { return kisiOfiste(t.ad); });
     var bekleyen = tum.filter(function (t) { return t.durum === 'BEKLİYOR'; }).sort(function (a, b) { return a.bas < b.bas ? -1 : 1; });
     var gecmis = tum.filter(function (t) { return t.durum !== 'BEKLİYOR'; });
-    $('icerik').innerHTML = baslik('İzin talepleri', bekleyen.length ? bekleyen.length + ' talep onay bekliyor' : 'Onay bekleyen talep yok', yenileBtn()) + ofisSecici() +
+    $('icerik').innerHTML = baslik('İzin talepleri', bekleyen.length ? bekleyen.length + ' talep onay bekliyor' : 'Onay bekleyen talep yok', yenileBtn()) + talepSekme() + ofisSecici() +
       (bekleyen.length ? '<div class="talep-liste">' + bekleyen.map(function (t) {
-        return '<article class="talep" data-no="' + esc(t.no) + '"><div class="ust-satir"><h3>' + esc(t.ad) + ' <span class="tur">· ' + esc(t.tur) + '</span></h3><span class="kucuk" style="color:var(--soluk);font-size:13px">' + esc(t.ofis) + ' · ' + esc(t.zaman) + '</span></div>' +
-          '<div class="detay"><b>' + aralik(t.bas, t.bit) + '</b> · ' + gunYaz(t.gun) + (t.aciklama ? '<br>' + esc(t.aciklama) : '') + '</div>' + bakiyeNotu(t) +
-          (t.kararNot ? '<div class="bakiye-not asim">' + esc(t.kararNot) + '</div>' : '') +
+        return '<article class="talep" data-no="' + esc(t.no) + '"><div class="ust-satir"><h3>' + esc(t.ad) + ' <span class="tur">· ' + esc(t.tur) + '</span></h3><span class="kucuk" style="color:var(--soluk);font-size:13px">' + esc([ekipAdi(t.ad) || t.ofis, t.zaman].filter(Boolean).join(' · ')) + '</span></div>' +
+          '<div class="detay"><b>' + aralik(t.bas, t.bit) + '</b> · ' + gunYaz(t.gun) + (t.aciklama ? '<br>' + esc(t.aciklama) : '') + '</div>' + bakiyeNotu(t) + cakisanlar(t) +
+          (t.kararNot && !/^Bakiyeyi aşıyor/.test(t.kararNot) ? '<div class="bakiye-not asim">' + esc(t.kararNot) + '</div>' : '') +
           '<div class="karar"><label class="gun-etk"><input type="number" min="0" max="60" step="0.5" value="' + esc(t.gun) + '" aria-label="Düşülecek gün" data-gun><span>gün</span></label>' +
           '<input type="text" maxlength="200" placeholder="Not (isteğe bağlı, çalışana gider)" aria-label="Karar notu" data-not>' +
           '<button class="btn ana" type="button" data-onay>Onayla</button><button class="btn ret" type="button" data-ret>Reddet</button></div></article>';
@@ -891,7 +957,7 @@
             '<td class="sag" style="white-space:nowrap">' + (t.durum === 'ONAYLANDI' ? '<button class="btn" type="button" data-form="' + esc(t.no) + '" title="İzin formunu yazdır">' + IKON.yazdir + '<span class="gizle-mobil">Form</span></button> ' : '') +
             (iptalEdilir ? '<button class="sil" type="button" data-iptal="' + esc(t.no) + '">İptal et</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="bos">Henüz sonuçlanan talep yok.</div>') + '</section>';
-    yenileBagla(); ofisBagla(taleplerCiz);
+    yenileBagla(); ofisBagla(taleplerCiz); talepSekmeBagla();
     Array.prototype.forEach.call(document.querySelectorAll('.talep'), function (el) {
       var no = el.getAttribute('data-no');
       el.querySelector('[data-onay]').onclick = function () { talepKarar(el, no, 'onay'); };
@@ -935,14 +1001,14 @@
       '<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:18px"><div style="height:52px;color:#000">' + $('logo').innerHTML.replace('class="logo"', 'style="height:52px;width:auto"') + '</div><div style="text-align:right;font-size:10.5pt">Belge no: ' + esc(t.no) + '<br>Düzenlenme: ' + tarihUzun(v.bugun) + '</div></div>' +
       '<h1 style="font-size:17pt;text-align:center;margin:0 0 18px;font-family:Georgia,serif;font-weight:600">İZİN FORMU</h1>' +
       '<table style="border-collapse:collapse;width:100%">' +
-      satir('Adı soyadı', esc(t.ad)) + satir('Ofis', esc(t.ofis)) + satir('Pozisyon', esc(pr.pozisyon || '')) + satir('İşe giriş tarihi', pr.giris ? tarihUzun(pr.giris) : '') +
+      satir('Adı soyadı', esc(pr.resmiAd || t.ad)) + satir('Ofis', esc(t.ofis)) + satir('Pozisyon', esc(pr.pozisyon || '')) + satir('İşe giriş tarihi', pr.giris ? tarihUzun(pr.giris) : '') +
       satir('İzin türü', esc(t.tur)) + satir('İzin başlangıcı', tarihUzun(t.bas)) + satir('İzin bitişi', tarihUzun(t.bit)) + satir('İşe dönüş tarihi', tarihUzun(donus)) +
       satir('İzin süresi', gunYaz(t.gun) + (/^Yıllık/.test(t.tur) ? ' (hafta tatili ve resmi tatiller hariç)' : '')) +
       (/^Yıllık/.test(t.tur) && b.tanimli ? satir('Kalan yıllık izin', gunYaz(b.kalan) + ' (' + tarihUzun(v.bugun) + ' itibarıyla, bu izin düşülmüş)') : '') +
       satir('Açıklama', esc(t.aciklama || '')) + satir('Onaylayan', esc(t.karar) + (t.kararZaman ? ' · ' + esc(t.kararZaman) : '')) + '</table>' +
       '<p style="margin:16px 0 0;font-size:11pt">Yukarıda belirtilen tarihler arasında izin kullanacağımı, izin bitiminde belirtilen tarihte işime döneceğimi beyan ederim.</p>' +
       '<div style="display:flex;justify-content:space-between;gap:40px;margin-top:46px">' +
-      ['İzin kullanan<br>' + esc(t.ad), 'Birim yöneticisi', 'İnsan kaynakları'].map(function (x) { return '<div style="flex:1;text-align:center;border-top:1px solid #000;padding-top:6px;font-size:11pt">' + x + '<br><span style="font-size:10pt;color:#444">İmza</span></div>'; }).join('') + '</div></div>';
+      ['İzin kullanan<br>' + esc(pr.resmiAd || t.ad), 'Birim yöneticisi', 'İnsan kaynakları'].map(function (x) { return '<div style="flex:1;text-align:center;border-top:1px solid #000;padding-top:6px;font-size:11pt">' + x + '<br><span style="font-size:10pt;color:#444">İmza</span></div>'; }).join('') + '</div></div>';
     setTimeout(function () { window.print(); }, 60);
   }
   function personelBolumu(ad) {
@@ -959,11 +1025,13 @@
       '<h3>Personel bilgileri</h3><div class="form ik-form" id="ikForm">' +
       '<div><label for="ikGiris">İşe giriş tarihi</label><input type="date" id="ikGiris" value="' + esc(pr.giris || '') + '" max="' + v.bugun + '"></div>' +
       '<div><label for="ikPoz">Pozisyon</label><input type="text" id="ikPoz" maxlength="60" value="' + esc(pr.pozisyon || '') + '"></div>' +
+      '<div><label for="ikDep">Departman / ekip</label><input type="text" id="ikDep" maxlength="60" list="depListe" value="' + esc(pr.departman || '') + '"><datalist id="depListe">' + departmanlar().map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></div>' +
       '<div><label for="ikTel">Telefon</label><input type="tel" id="ikTel" maxlength="30" value="' + esc(pr.tel || '') + '"></div>' +
       '<div><label for="ikHak">Yıllık hak (gün)</label><input type="number" id="ikHak" min="0" max="60" step="1" value="' + esc(pr.elleHak) + '" placeholder="Kanuna göre"></div>' +
       '<div><label for="ikDevir">Devreden izin (gün)</label><input type="number" id="ikDevir" min="0" max="400" step="0.5" value="' + esc(pr.devir) + '" placeholder="Kalan gün"></div>' +
       '<div><label for="ikDevirT">Devir tarihi</label><input type="date" id="ikDevirT" value="' + esc(pr.devirTarihi || '') + '"></div>' +
-      '<div class="tam"><p class="ipucu">Devreden izin: devir tarihindeki kalan yıllık izin. Devir tarihi boşsa ' + tarihUzun(v.ikBaslangic || v.bugun) + ' alınır; o tarihten sonraki izinler ve doğan haklar otomatik hesaplanır. Yıllık hak boşsa kanuna göre (1–5 yıl 14, 5–15 yıl 20, 15 yıl ve üzeri 26 gün).</p></div>' +
+      '<div class="tam"><p class="ipucu">Devreden izin: devir tarihindeki kalan yıllık izin. Devir tarihi boşsa bugün alınır; o tarihten sonraki izinler ve doğan haklar otomatik hesaplanır. Yıllık hak boşsa kanuna göre (1–5 yıl 14, 5–15 yıl 20, 15 yıl ve üzeri 26 gün).</p></div>' +
+      '<div class="tam"><label for="ikResmi">Resmi ad soyad (izin formunda yazar)</label><input type="text" id="ikResmi" maxlength="80" value="' + esc(pr.resmiAd || '') + '" placeholder="' + esc(ad) + '"></div>' +
       '<div class="tam"><label for="ikNot">Not</label><input type="text" id="ikNot" maxlength="300" value="' + esc(pr.not || '') + '"></div>' +
       '<div class="tam"><div id="ikMesaj"></div><button class="btn ana" type="button" id="ikKaydet" style="margin-top:12px">Kaydet</button></div></div></div>';
   }
@@ -971,7 +1039,7 @@
     var b = $('ikKaydet'); if (!b) return;
     b.onclick = function () {
       b.disabled = true; b.textContent = 'Kaydediliyor…'; $('ikMesaj').innerHTML = '';
-      api({ islem: 'personelKaydet', ad: ad, giris: $('ikGiris').value, pozisyon: $('ikPoz').value, tel: $('ikTel').value, elleHak: $('ikHak').value, devir: $('ikDevir').value, devirTarihi: $('ikDevirT').value, not: $('ikNot').value }).then(function (r) {
+      api({ islem: 'personelKaydet', ad: ad, giris: $('ikGiris').value, pozisyon: $('ikPoz').value, departman: $('ikDep').value, resmiAd: $('ikResmi').value, tel: $('ikTel').value, elleHak: $('ikHak').value, devir: $('ikDevir').value, devirTarihi: $('ikDevirT').value, not: $('ikNot').value }).then(function (r) {
         b.disabled = false; b.textContent = 'Kaydet';
         if (!r.ok) { $('ikMesaj').innerHTML = '<div class="mesaj hata">' + esc(r.hata || 'Kaydedilemedi.') + '</div>'; return; }
         bildir(r.mesaj);
@@ -980,20 +1048,133 @@
     };
   }
 
+  function departmanlar() { var m = {}; (D.veri.personel || []).forEach(function (p) { if (p.departman) m[p.departman] = 1; }); return Object.keys(m).sort(trSirala); }
+  function ofisKutulari(secili) {
+    return '<div class="kutucuk">' + D.veri.ofisler.map(function (o) { return '<label><input type="checkbox" data-of="' + esc(o.kod) + '"' + (secili.indexOf(o.kod) >= 0 ? ' checked' : '') + '> ' + esc(o.ad) + '</label>'; }).join('') + '</div>';
+  }
+  function seciliOfis(kok) { return Array.prototype.filter.call(kok.querySelectorAll('[data-of]'), function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-of'); }).join(','); }
+  function tipSecimi(ad, tip) {
+    return '<div class="turler"><label><input type="radio" name="' + ad + '" value=""' + (tip !== 'izin' ? ' checked' : '') + '> Mesai takibi + izin</label><label><input type="radio" name="' + ad + '" value="izin"' + (tip === 'izin' ? ' checked' : '') + '> Yalnızca izin</label></div>';
+  }
+  function kopyala(metin, b) {
+    var eski = b.textContent, tamam = function () { b.textContent = 'Kopyalandı'; setTimeout(function () { if (b.isConnected) b.textContent = eski; }, 1800); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(metin).then(tamam, function () { bildir('Kopyalanamadı; metni seçip kopyalayın.', true); });
+    else bildir('Kopyalanamadı; metni seçip kopyalayın.', true);
+  }
+  function davetMetni(ad, link) { return 'Merhaba ' + ad + ', Shelton izin taleplerinizi bu bağlantıdan girebilirsiniz. Bağlantı size özeldir, bir kez açılır; lütfen kimseyle paylaşmayın: ' + link; }
+  function ayarBolumu(p) {
+    if (!D.veri.personel || !p.ad || p.aktif === undefined || p.tip === undefined) return '';
+    return '<div class="ik-bolum" id="ayarKok"><h3>Kayıt ve hesap</h3><div class="form" style="padding:0 22px">' +
+      (p.aktif ? '<p class="ipucu" style="margin-top:0">' + (p.kayitli ? 'Cihazı kayıtlı.' : 'Henüz kaydolmadı.') + (p.tip === 'izin' ? ' Kayıt bağlantısı ' + 14 + ' gün geçerlidir ve bir kez kullanılır.' : ' Ofisteki QR kodu okutup kişisel kodunu girerek kaydolur.') + '</p>' +
+        '<div id="davetKutu"><button class="btn" type="button" id="davetAl">' + (p.tip === 'izin' ? 'Kayıt bağlantısını al' : 'Kişisel kodu göster') + '</button></div>' : '') +
+      '<label>Takip</label>' + tipSecimi('ayTip', p.tip) + '<label>Ofis</label>' + ofisKutulari(p.ofisKod || []) +
+      '<label for="ayMail">E-posta</label><input type="email" id="ayMail" value="' + esc(p.mail || '') + '">' +
+      '<div class="kutucuk" style="margin-top:8px"><label><input type="checkbox" id="ayAktif"' + (p.aktif ? ' checked' : '') + '> Aktif çalışan (işten ayrıldıysa işareti kaldırın)</label></div>' +
+      '<div id="ayMesaj"></div><div><button class="btn ana" type="button" id="ayKaydet" style="margin-top:10px">Kaydet</button></div></div></div>';
+  }
+  function ayarBagla(p) {
+    var kok = $('ayarKok'); if (!kok) return;
+    function davet(yenile) {
+      var b = $('davetAl') || $('davetYeni'); b.disabled = true;
+      api({ islem: 'calisanDavet', ad: p.ad, yenile: yenile ? 1 : 0 }).then(function (r) {
+        if (!r.ok) { b.disabled = false; return bildir(r.hata || 'Alınamadı.', true); }
+        var metin = r.tip === 'izin' ? davetMetni(p.ad, r.link) : r.kod;
+        $('davetKutu').innerHTML = '<div class="kopya"><input type="text" readonly id="davetMetin" aria-label="Kayıt bilgisi" value="' + esc(r.tip === 'izin' ? r.link : r.kod) + '"><button class="btn" type="button" id="davetKop">' + (r.tip === 'izin' ? 'Mesajı kopyala' : 'Kopyala') + '</button></div>' +
+          (r.tip === 'izin' ? '<p class="ipucu">Son gün ' + tarihUzun(r.son) + '. <button type="button" id="davetYeni" style="border:0;background:none;padding:0;color:var(--yesil);text-decoration:underline">Yeni bağlantı oluştur</button> (eskisi geçersiz olur)</p>' : '');
+        $('davetKop').onclick = function () { kopyala(metin, this); };
+        if ($('davetYeni')) $('davetYeni').onclick = function () { davet(true); };
+      });
+    }
+    if ($('davetAl')) $('davetAl').onclick = function () { davet(false); };
+    $('ayKaydet').onclick = function () {
+      var b = this, tip = kok.querySelector('input[name=ayTip]:checked').value, aktif = $('ayAktif').checked, uyari = '';
+      if (!aktif && p.aktif) uyari = 'Pasife alınınca ' + p.ad + ' giriş yapamaz ve izin isteyemez; geçmiş kayıtları durur.';
+      else if (tip !== p.tip) uyari = tip === 'izin' ? 'Artık giriş/çıkış beklenmez ve raporlara girmez. Geçmiş girişleri durur.' : 'Bundan sonra giriş/çıkış beklenir. Telefonunu ofisteki QR ile yeniden kaydetmesi gerekir.';
+      if (uyari && b.dataset.emin !== '1') { b.dataset.emin = '1'; b.textContent = 'Onaylıyorum, kaydet'; $('ayMesaj').innerHTML = '<div class="mesaj hata">' + esc(uyari) + '</div>'; return; }
+      b.disabled = true; b.textContent = 'Kaydediliyor…';
+      api({ islem: 'calisanGuncelle', ad: p.ad, tip: tip, ofis: seciliOfis(kok), email: $('ayMail').value.trim(), aktif: aktif ? 1 : 0 }).then(function (r) {
+        b.disabled = false; b.textContent = 'Kaydet'; delete b.dataset.emin;
+        if (!r.ok) { $('ayMesaj').innerHTML = '<div class="mesaj hata">' + esc(r.hata || 'Kaydedilemedi.') + '</div>'; return; }
+        bildir(r.mesaj); D.izin = null; if (!aktif) kisiKapat();
+        yukle(true).then(function () { izinYukle(); if ($('cekmece').classList.contains('acik')) { $('cekmece').dataset.korunsun = '1'; kisiAc(p.ad); } });
+      });
+    };
+  }
+  // Excel'den yapıştırma: başlık satırı varsa sütunlar ada göre, yoksa sabit sırayla okunur
+  var SUTUN = [['ad', 'Ad soyad', /^(ad|isim|calisan|personel)/], ['ofis', 'Ofis', /^(ofis|sube|lokasyon|calistigi)/], ['departman', 'Departman', /^(departman|ekip|bolum|birim)/], ['pozisyon', 'Pozisyon', /^(pozisyon|gorev|unvan)/], ['email', 'E-posta', /^(e-?posta|e-?mail)/], ['tel', 'Telefon', /^(tel|gsm|cep)/], ['giris', 'İşe giriş', /^(ise |giris|baslama)/], ['devir', 'Kalan izin', /^(kalan|devir|devreden|izin)/]];
+  function sade(s) { return String(s || '').trim().toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o'); }
+  function yapistirCoz(metin, tip) {
+    var sat = metin.split(/\r?\n/).filter(function (x) { return x.trim(); }).map(function (x) { return x.split(/\t|;/).map(function (h) { return h.trim(); }); });
+    if (!sat.length) return [];
+    var sira = SUTUN.map(function (x) { return x[0]; }), ilk = sat[0].map(sade);
+    var es = ilk.map(function (h) { var b = SUTUN.filter(function (x) { return x[2].test(h); })[0]; return b ? b[0] : ''; });
+    if (es[0] === 'ad' || es.filter(Boolean).length >= 2) { var soyad = ilk.indexOf('soyad'); if (soyad < 0) soyad = ilk.indexOf('soyadi'); sira = es; sat.shift(); if (soyad >= 0) sira[soyad] = 'soyad'; }
+    return sat.map(function (r) { var o = { tip: tip }; r.forEach(function (h, i) { if (sira[i] && !o[sira[i]]) o[sira[i]] = h; }); if (o.soyad) o.ad = (o.ad || '') + ' ' + o.soyad; delete o.soyad; return o; });
+  }
+  function ekleAc(kaynak) {
+    sonOdak = kaynak || null; var c = $('cekmece'), liste = [], tip = 'izin';
+    function cerceve(ic) {
+      c.innerHTML = '<div class="bas"><div><h2 id="cekmeceBaslik">Çalışan ekle</h2><p>Tek kişi ya da Excel’den toplu liste</p></div><button class="kapat" type="button" id="kapat" aria-label="Kapat">' + IKON.kapat + '</button></div><div class="govde"><div class="form" style="padding:8px 22px" id="ekKok">' + ic + '</div></div>';
+      c.classList.add('acik'); c.setAttribute('aria-hidden', 'false'); $('perde').classList.add('acik'); $('kapat').onclick = kisiKapat;
+    }
+    function giris(metin) {
+      cerceve('<label>Eklenecekler için takip</label>' + tipSecimi('ekTip', tip) +
+        '<label for="ekMetin">Liste</label><textarea id="ekMetin" rows="9" placeholder="Ayşe Yılmaz" style="font-size:14px;white-space:pre;overflow:auto"></textarea>' +
+        '<p class="ipucu">Her satıra bir kişi. Excel’den hücreleri kopyalayıp yapıştırabilirsiniz; ilk satırda başlıklar varsa sütunlar kendiliğinden tanınır. Başlık yoksa sıra şöyle olmalı: ' + SUTUN.map(function (x) { return x[1]; }).join(', ') + '. Yalnızca izin kullanacaklar için ad yeterli; mesai takibi için ofis de gerekir.</p>' +
+        '<div id="ekMesaj"></div><div><button class="btn ana" type="button" id="ekKontrol" style="margin-top:10px">Kontrol et</button></div>');
+      $('ekMetin').value = metin || ''; $('ekMetin').focus();
+      $('ekKontrol').onclick = function () {
+        var b = this; metin = $('ekMetin').value; tip = c.querySelector('input[name=ekTip]:checked').value; liste = yapistirCoz(metin, tip);
+        if (!liste.length) { $('ekMesaj').innerHTML = '<div class="mesaj hata">En az bir kişi yazın.</div>'; return; }
+        b.disabled = true; b.textContent = 'Kontrol ediliyor…';
+        api({ islem: 'calisanEkle', deneme: 1, liste: liste }).then(function (r) {
+          b.disabled = false; b.textContent = 'Kontrol et';
+          if (!r.ok) { $('ekMesaj').innerHTML = '<div class="mesaj hata">' + esc(r.hata) + '</div>'; return; }
+          onizle(r, metin);
+        });
+      };
+    }
+    function onizle(r, metin) {
+      var kol = SUTUN.filter(function (x) { return x[0] === 'ad' || liste.some(function (o) { return o[x[0]]; }); });
+      cerceve('<p style="margin:6px 0 10px">' + liste.length + ' kişi, ' + (tip === 'izin' ? 'yalnızca izin' : 'mesai takibi + izin') + '.' + (r.hatali ? ' <b style="color:var(--kirmizi)">' + r.hatali + ' satırda sorun var; düzeltmeden eklenmez.</b>' : ' Sorun yok, eklenebilir.') + '</p>' +
+        '<div class="tablo-sar"><table><thead><tr>' + kol.map(function (x) { return '<th>' + x[1] + '</th>'; }).join('') + '</tr></thead><tbody>' + liste.map(function (o, i) {
+          return '<tr>' + kol.map(function (x) { return '<td>' + esc(o[x[0]] || '') + (x[0] === 'ad' && r.sonuc[i].hata ? '<span class="kucuk" style="color:var(--kirmizi)">' + esc(r.sonuc[i].hata) + '</span>' : '') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' +
+        '<div id="ekMesaj"></div><div class="araclar" style="margin-top:14px"><button class="btn" type="button" id="ekGeri">Listeyi düzelt</button>' + (r.hatali ? '' : '<button class="btn ana" type="button" id="ekKaydet">' + liste.length + ' kişiyi ekle</button>') + '</div>');
+      $('ekGeri').onclick = function () { giris(metin); };
+      if ($('ekKaydet')) $('ekKaydet').onclick = function () {
+        var b = this; b.disabled = true; $('ekGeri').disabled = true; b.textContent = 'Ekleniyor…';
+        api({ islem: 'calisanEkle', liste: liste }).then(function (s) {
+          if (!s.ok) { b.disabled = false; $('ekGeri').disabled = false; b.textContent = liste.length + ' kişiyi ekle'; $('ekMesaj').innerHTML = '<div class="mesaj hata">' + esc(s.hata) + '</div>'; return; }
+          bitti(s); D.izin = null; yukle(true).then(izinYukle);
+        });
+      };
+    }
+    function bitti(s) {
+      cerceve('<div class="mesaj tamam">' + esc(s.mesaj) + '</div><p class="ipucu">' + (tip === 'izin' ? 'Her kişiye kendi mesajını gönderin. Bağlantı kişiye özeldir, 14 gün geçerlidir ve bir kez açılır.' : 'Her kişi ofisteki QR kodu okutup kendi kodunu bir kez girer.') + ' Bu bilgilere sonra kişinin kartından da ulaşabilirsiniz.</p>' +
+        '<div class="tablo-sar"><table><thead><tr><th>Çalışan</th><th></th></tr></thead><tbody>' + s.sonuc.map(function (x, i) { return '<tr><td class="kisi">' + esc(x.ad) + (x.kod ? '<span class="kucuk sayi">Kod: ' + esc(x.kod) + '</span>' : '') + '</td><td class="sag"><button class="btn" type="button" data-kop="' + i + '">' + (x.link ? 'Mesajı kopyala' : 'Kodu kopyala') + '</button></td></tr>'; }).join('') + '</tbody></table></div>');
+      Array.prototype.forEach.call(c.querySelectorAll('[data-kop]'), function (b) { b.onclick = function () { var x = s.sonuc[+b.getAttribute('data-kop')]; kopyala(x.link ? davetMetni(x.ad, x.link) : x.kod, b); }; });
+    }
+    giris('');
+  }
   function ekipCiz() {
-    var v = D.veri, l = v.kisiler.filter(function (k) { return k.aktif && kisiOfiste(k.ad); }).sort(function (a, b) { return trSirala(a.ofis, b.ofis) || trSirala(a.ad, b.ad); });
-    var bekleyen = l.filter(function (k) { return !k.kayitli; }).length, epostasiz = l.filter(function (k) { return !k.eposta; }).length;
-    $('icerik').innerHTML = baslik('Çalışanlar', l.length + ' aktif çalışan' + (bekleyen ? ' · ' + bekleyen + ' kişi telefonunu kaydetmedi' : '') + (epostasiz ? ' · ' + epostasiz + ' kişinin e-postası yok' : ''), yenileBtn()) +
-      ofisSecici() +
-      '<section class="kart"><div class="tablo-sar"><table><thead><tr><th>Çalışan</th><th>Ofis</th><th>Telefon</th><th class="gizle-mobil">Sistem kuralı</th><th class="gizle-mobil">Hatırlatma e-postası</th>' + (v.personel ? '<th class="sag">Yıllık izin</th>' : '') + '</tr></thead><tbody>' +
+    var v = D.veri, f = D.ekipFiltre || '', hepsi = v.kisiler.filter(function (k) { return kisiOfiste(k.ad); });
+    var say = { mesai: 0, izin: 0, pasif: 0 }; hepsi.forEach(function (k) { say[!k.aktif ? 'pasif' : k.tip === 'izin' ? 'izin' : 'mesai']++; });
+    var l = hepsi.filter(function (k) { return f === 'pasif' ? !k.aktif : k.aktif && (!f || (f === 'izin') === (k.tip === 'izin')); }).sort(function (a, b) { return trSirala(ekipAdi(a.ad), ekipAdi(b.ad)) || trSirala(a.ad, b.ad); });
+    var bekleyen = l.filter(function (k) { return k.aktif && !k.kayitli; }).length, epostasiz = l.filter(function (k) { return k.aktif && !k.eposta; }).length;
+    $('icerik').innerHTML = baslik('Çalışanlar', l.length + ' kişi' + (bekleyen ? ' · ' + bekleyen + ' kişi henüz kaydolmadı' : '') + (epostasiz ? ' · ' + epostasiz + ' kişinin e-postası yok' : ''), (v.personel ? '<button class="btn ana" type="button" id="ekleBtn">Çalışan ekle</button>' : '') + yenileBtn()) +
+      ofisSecici() + '<div class="segment" role="group" aria-label="Çalışan tipi" style="margin-bottom:14px">' + [['', 'Tümü', say.mesai + say.izin], ['mesai', 'Mesai takibi', say.mesai], ['izin', 'Yalnızca izin', say.izin], ['pasif', 'Pasif', say.pasif]].map(function (x) { return '<button type="button" data-ef="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + ' (' + x[2] + ')</button>'; }).join('') + '</div>' +
+      '<section class="kart">' + (l.length ? '<div class="tablo-sar"><table><thead><tr><th>Çalışan</th><th>Ofis / ekip</th><th>Kayıt</th><th class="gizle-mobil">Telefon kuralı</th><th class="gizle-mobil">E-posta</th>' + (v.personel ? '<th class="sag">Yıllık izin</th>' : '') + '</tr></thead><tbody>' +
       l.map(function (k) {
-        return '<tr class="tik" data-kisi="' + esc(k.ad) + '"><td class="kisi">' + esc(k.ad) + '</td><td>' + esc(k.ofis) + '</td><td>' + (k.kayitli ? '<span class="rozet r-tamam">Kayıtlı</span>' + (k.telefon ? '<span class="kucuk">' + esc(k.telefon) + '</span>' : '') : '<span class="rozet r-bekle">Kayıt bekliyor</span>') + '</td>' +
+        var pr = personelBul(k.ad), dep = pr && pr.departman;
+        return '<tr class="tik" data-kisi="' + esc(k.ad) + '"><td class="kisi">' + esc(k.ad) + (k.tip === 'izin' ? '<span class="kucuk" style="font-weight:400">Yalnızca izin</span>' : '') + '</td><td>' + esc(k.ofis || dep || '—') + (k.ofis && dep ? '<span class="kucuk">' + esc(dep) + '</span>' : '') + '</td><td>' + (k.kayitli ? '<span class="rozet r-tamam">Kayıtlı</span>' + (k.telefon ? '<span class="kucuk">' + esc(k.telefon) + '</span>' : '') : '<span class="rozet r-bekle">Kayıt bekliyor</span>') + '</td>' +
           '<td class="gizle-mobil">' + (k.sistem === 'ios' ? 'Yalnızca iPhone' : k.sistem === 'android' ? 'Yalnızca Android' : '<span style="color:var(--soluk)">Serbest</span>') + '</td>' +
           '<td class="gizle-mobil">' + (k.eposta ? 'Var' : '<span style="color:var(--hardal)">Yok</span>') + '</td>' +
-          (v.personel ? '<td class="sag sayi">' + (function () { var pr = personelBul(k.ad); return pr && pr.bakiye.tanimli ? gunYaz(pr.bakiye.kalan) : '<span style="color:var(--soluk)">Tanımsız</span>'; })() + '</td>' : '') + '</tr>';
-      }).join('') + '</tbody></table></div></section>' +
-      '<p class="ipucu" style="margin-top:10px">Çalışan ekleme, ofis ve telefon kuralı değişiklikleri şimdilik tablodan yapılıyor.' + (v.personel ? ' İşe giriş tarihi ve devreden izin için çalışana tıklayın.' : '') + '</p>';
+          (v.personel ? '<td class="sag sayi">' + (pr && pr.bakiye.tanimli ? gunYaz(pr.bakiye.kalan) : '<span style="color:var(--soluk)">Tanımsız</span>') + '</td>' : '') + '</tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="bos">Bu listede kimse yok.</div>') + '</section>' +
+      '<p class="ipucu" style="margin-top:10px">Ofis, e-posta, takip tipi, izin bilgileri ve kayıt bağlantısı için çalışana tıklayın.</p>';
     yenileBagla(); ofisBagla(ekipCiz); satirTikBagla();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ef]'), function (b) { b.onclick = function () { D.ekipFiltre = b.getAttribute('data-ef'); ekipCiz(); }; });
+    if ($('ekleBtn')) $('ekleBtn').onclick = function () { ekleAc(this); };
   }
 
   // ---------- Otomatik yenileme ----------
