@@ -713,15 +713,44 @@
     return false;
   }
 
+  // Kişiye özel izin bağlantısı (#d=…): yalnızca izin kullanan çalışanın cihazını kaydeder
+  function davetAl() { var m = location.hash.match(/^#d=([0-9a-f]{40})$/i); return m ? m[1] : ''; }
+  function davetBasla(davet) {
+    if (!depo.yaz('mt_test', '1')) return hataGoster('Tarayıcı veri saklamıyor', 'Bağlantıyı gizli olmayan bir sekmede, Safari veya Chrome ile açın.');
+    yukleniyor('Kaydınız yapılıyor…');
+    var eski = depo.al(DEPO_TOKEN);
+    (eski ? api({ islem: 'izinBilgim', token: eski }) : Promise.resolve({ kod: 'TOKEN' })).then(function (r) {
+      if (r && r.ok) {   // Bu cihazda geçerli bir kayıt var: üzerine yazmadan önce sor
+        hataGoster('Bu cihaz ' + r.ad + ' adına kayıtlı', 'Devam ederseniz bu cihazdaki kayıt değişir. Bağlantı size gelmediyse sayfayı kapatın.', function () { davetKaydet(davet); });
+        $('hata-tekrar').textContent = 'Kaydı değiştir';
+        return;
+      }
+      if (r && r.kod !== 'TOKEN') return hataGoster('Bağlantı sorunu', r.hata || 'Tekrar deneyin.', basla);
+      davetKaydet(davet);
+    });
+  }
+  function davetKaydet(davet) {
+    $('hata-tekrar').textContent = 'Tekrar dene';
+    yukleniyor('Kaydınız yapılıyor…');
+    api({ islem: 'davetKayit', davet: davet }).then(function (r) {
+      if (!r || !r.ok) return hataGoster(r && r.kod === 'DAVET' ? 'Bağlantı geçersiz' : 'Kayıt yapılamadı', (r && r.hata) || 'Tekrar deneyin.', r && r.kod === 'DAVET' ? null : basla);
+      depo.yaz(DEPO_TOKEN, r.token);
+      history.replaceState(null, '', location.pathname);
+      izinEkraniAc();
+    });
+  }
+  function izinEkraniAc() { $('iz-geri').style.display = 'none'; izinlerimAc(); }
+
   function basla() {
+    if (davetAl()) return davetBasla(davetAl());
+    // Kayıtlı cihaz QR'sız açarsa yalnızca İzinlerim gelir (bilgisayardan da); giriş/çıkış için QR şart
+    if (!ofisKod && !kurulumModu && depo.al(DEPO_TOKEN)) return izinEkraniAc();
     if (!kurulumModu && !telefonMu()) {
       return hataGoster('Lütfen telefonunuzu kullanın', 'Mesai giriş/çıkışı yalnızca telefondan yapılabilir. Ofisteki QR kodu telefonunuzun kamerasıyla okutun.');
     }
     if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL)) {
       return hataGoster('Sistem henüz ayarlanmadı', 'Yöneticinin sunucu adresini girmesi gerekiyor.');
     }
-    // İzin talebi evden de girilebilsin: kayıtlı telefon QR'sız açarsa yalnızca İzinlerim ekranı gelir (okutma için QR şart)
-    if (!ofisKod && !kurulumModu && depo.al(DEPO_TOKEN)) { $('iz-geri').style.display = 'none'; return izinlerimAc(); }
     if (!ofisKod) {
       return hataGoster('QR kodu okutun', 'Bu sayfayı ofisin girişindeki QR kodu telefonunuzun kamerasıyla okutarak açın.');
     }
@@ -751,6 +780,7 @@
     konumOnIsit();
     api({ islem: 'durum', token: token, ofis: ofisKod }).then(function (r) {
       if (r.ok) {
+        if (r.yalnizIzin) return izinEkraniAc();
         if (!r.ofisGecerli) return hataGoster('QR kod tanınmadı', 'Bu QR kod sistemde tanımlı değil. Lütfen ofisteki güncel QR kodu okutun.');
         anaGoster(r);
       } else if (r.kod === 'TOKEN') {
