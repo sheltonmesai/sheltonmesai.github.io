@@ -616,7 +616,7 @@
     $('iz-kalan').textContent = b.tanimli ? gunYaz(b.kalan) : '—';
     $('iz-bekleyen').textContent = b.bekleyen ? gunYaz(b.bekleyen) : '0';
     var bilgi = [];
-    if (!b.tanimli) bilgi.push('Yıllık izin bakiyeniz henüz tanımlanmadı; yöneticiniz işe giriş tarihinizi girince görünecek.');
+    if (!b.tanimli) bilgi.push('Yıllık izin bakiyeniz henüz tanımlanmadı; yöneticiniz bilgilerinizi tamamlayınca görünecek.');
     else {
       if (b.planlanan) bilgi.push('Onaylı, henüz kullanılmamış: ' + gunYaz(b.planlanan) + ' (kalandan düşüldü).');
       if (b.sonraki) bilgi.push('Sonraki hak: ' + trTarih(b.sonraki.tarih) + ' · ' + b.sonraki.gun + ' gün.');
@@ -720,6 +720,8 @@
     if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL)) {
       return hataGoster('Sistem henüz ayarlanmadı', 'Yöneticinin sunucu adresini girmesi gerekiyor.');
     }
+    // İzin talebi evden de girilebilsin: kayıtlı telefon QR'sız açarsa yalnızca İzinlerim ekranı gelir (okutma için QR şart)
+    if (!ofisKod && !kurulumModu && depo.al(DEPO_TOKEN)) { $('iz-geri').style.display = 'none'; return izinlerimAc(); }
     if (!ofisKod) {
       return hataGoster('QR kodu okutun', 'Bu sayfayı ofisin girişindeki QR kodu telefonunuzun kamerasıyla okutarak açın.');
     }
